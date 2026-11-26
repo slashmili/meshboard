@@ -1,6 +1,7 @@
 import { validImageData } from './images.ts'
 export { imageInfo, imageDataInfo, MAX_IMAGE_BYTES } from './images.ts'
 import { z } from 'zod'
+export * from './presence.ts'
 
 export const MAX_PEERS = 8
 export const MAX_ELEMENTS = 2_000

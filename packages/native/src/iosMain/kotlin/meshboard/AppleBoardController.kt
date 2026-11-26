@@ -49,6 +49,7 @@ class AppleBoardController(private val network: AppleNetwork, private val crdtFa
     private fun report(error: String? = mutable.value.error) {
         val history = crdt.history()
         mutable.value = mutable.value.copy(canUndo = history.first, canRedo = history.second, elements = elements, previews = previews.values.toList(),
+        participants = awareness.participants().filter { it.peerId in yReceivers },
         connected = yReceivers.size, relayed = relayed.size, error = error)
     }
     private fun attempt(block: () -> Unit) {
@@ -174,7 +175,7 @@ class AppleBoardController(private val network: AppleNetwork, private val crdtFa
                 }
                 1L -> {
                     val update = reader.bytes(); reader.end()
-                    awareness.receive(update)?.let(::broadcastY)
+                    awareness.receive(update, peer)?.let(::broadcastY)
                     previews.clear(); previews.putAll(awareness.previews()); report()
                 }
                 3L -> { reader.end(); sendY(peer, awareness.all()) }

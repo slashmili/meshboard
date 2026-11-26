@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { BoardElement } from '@meshboard/shared-protocol'
+import { presenceNameSchema, type Cursor, type PeerPresence, type BoardElement } from '@meshboard/shared-protocol'
 import { INITIAL_STATUS } from './SessionStatus'
 import { CrdtDocument } from './CrdtDocument'
 import { decodeSessionKey, newSessionKey } from './FrameCipher'
@@ -22,6 +22,9 @@ export function useSession(document: CrdtDocument) {
   const room = inviteInfo?.room ?? null
   const [revision, setRevision] = useState(0)
   const [status, setStatus] = useState(INITIAL_STATUS)
+  const [peers, setPeers] = useState<PeerPresence[]>([])
+  const [displayName, setDisplayName] = useState(() => `Guest ${crypto.randomUUID().slice(0, 4).toUpperCase()}`)
+  const nameRef = useRef(displayName)
   const [drafts, setDrafts] = useState<Record<string, BoardElement>>({})
   const [error, setError] = useState<string | null>(() => location.hash && !readInvite() ? 'This invite belongs to another protocol or is invalid. Create a new board and share its invite.' : null)
   const session = useRef<YWebrtcSession | null>(null)
@@ -30,7 +33,7 @@ export function useSession(document: CrdtDocument) {
   useEffect(() => {
     if (!room) return
     setStatus(INITIAL_STATUS)
-    setDrafts({})
+    setDrafts({}); setPeers([])
     const onPreview = (id: string, element: BoardElement | null) => {
       setDrafts(previous => {
         const next = { ...previous }
@@ -45,7 +48,7 @@ export function useSession(document: CrdtDocument) {
       // Load the provider when sharing begins.
       const { YWebrtcSession } = await import('./YWebrtcSession')
       if (disposed) return
-      current = new YWebrtcSession(room, inviteInfo!.key, document, setStatus, onPreview)
+      current = new YWebrtcSession(room, inviteInfo!.key, document, setStatus, onPreview, setPeers, nameRef.current)
       session.current = current
       await current.start()
     }
@@ -65,6 +68,12 @@ export function useSession(document: CrdtDocument) {
   }, [inviteInfo])
 
   const preview = useCallback((element: BoardElement | null) => session.current?.preview(element), [])
+  const cursor = useCallback((cursor: Cursor | null) => session.current?.cursor(cursor), [])
+  function renameParticipant(name: string) {
+    const parsed = presenceNameSchema.safeParse(name.trim())
+    if (!parsed.success) return false
+    nameRef.current = parsed.data; setDisplayName(parsed.data); session.current?.name(parsed.data); return true
+  }
   function share() {
     if (room) return
     const id = crypto.randomUUID(), key = newSessionKey()
@@ -81,6 +90,6 @@ export function useSession(document: CrdtDocument) {
     location.replace(url)
   }
   const invite = room ? new URL(`/#${new URLSearchParams({ crdt: room, key: inviteInfo!.key })}`, location.origin).href : ''
-  return { room, invite, status, drafts: Object.values(drafts), preview, share, leave, error: error ?? status.error,
+  return { room, invite, status, peers, cursor, displayName, renameParticipant, drafts: Object.values(drafts), preview, share, leave, error: error ?? status.error,
     retry: () => { setError(null); setRevision(value => value + 1) }, dismissError: () => setError(null) }
 }

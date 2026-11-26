@@ -93,9 +93,14 @@ class YAwareness(private val now: () -> Long = ::protocolMillis) {
     val clientId = Random.nextLong(1, 0x1_0000_0000L)
     private val entries = mutableMapOf<Long, Entry>()
     private var clock = 0L
-    fun local(peer: String, preview: BoardElement?): ByteArray {
+    private data class Budget(var started: Long, var messages: Int = 0, var bytes: Int = 0)
+    private val budgets = mutableMapOf<String, Budget>()
+    fun local(peer: String, preview: BoardElement?, name: String = "Guest ${peer.takeLast(4).uppercase()}", cursor: Point? = preview?.points?.lastOrNull()): ByteArray {
         val element = preview?.let(Wire::elementJson)?.takeIf { it.toString().encodeToByteArray().size <= 48 * 1024 }
-        val state = buildJsonObject { putJsonObject("meshboard") { put("peerId", peer); put("preview", element ?: JsonNull) } }
+        val state = buildJsonObject { putJsonObject("meshboard") {
+            put("peerId", peer); put("name", name); put("preview", element ?: JsonNull)
+            put("cursor", cursor?.let { buildJsonObject { put("x", it.x); put("y", it.y) } } ?: JsonNull)
+        } }
         entries[clientId] = Entry(++clock, state, now())
         return encode(listOf(clientId))
     }
@@ -105,7 +110,13 @@ class YAwareness(private val now: () -> Long = ::protocolMillis) {
         for (id in ids) { val entry = entries.getValue(id); writer.uint(id).uint(entry.clock).string(entry.state?.toString() ?: "null") }
         return YWire.awareness(writer.finish())
     }
-    fun receive(bytes: ByteArray): ByteArray? {
+    fun receive(bytes: ByteArray, source: String = "local-test"): ByteArray? {
+        val time = now()
+        require(source.length in 1..80)
+        val budget = budgets.getOrPut(source) { require(budgets.size < 8); Budget(time) }
+        if (time - budget.started >= 1000 || time < budget.started) { budget.started = time; budget.messages = 0; budget.bytes = 0 }
+        budget.messages++; budget.bytes += bytes.size
+        require(budget.messages <= 240 && budget.bytes <= 8 * 1024 * 1024) { "Awareness rate exceeds limits" }
         val reader = YWire.Reader(bytes); val count = reader.uint(); require(count <= 64)
         val incoming = mutableMapOf<Long, Entry>()
         repeat(count.toInt()) {
@@ -113,7 +124,7 @@ class YAwareness(private val now: () -> Long = ::protocolMillis) {
             require(text.encodeToByteArray().size <= 64 * 1024)
             val json = Json.parseToJsonElement(text)
             val state = if (json == JsonNull) null else json.jsonObject
-            state?.get("meshboard")?.jsonObject?.get("preview")?.takeUnless { it == JsonNull }?.let(Wire::element)
+            state?.get("meshboard")?.jsonObject?.let { presence(it); it["preview"]?.takeUnless { value -> value == JsonNull }?.let(Wire::element) }
             require(!incoming.containsKey(id)); incoming[id] = Entry(clock, state, now())
         }
         reader.end()
@@ -129,11 +140,15 @@ class YAwareness(private val now: () -> Long = ::protocolMillis) {
         return changed.takeIf { it.isNotEmpty() }?.let(::encode)
     }
     fun expire(peer: String? = null): ByteArray? {
+        if (peer != null) budgets.remove(peer)
         val removed = entries.filter { (id, entry) -> id != clientId && entry.state != null &&
             (now() - entry.seen > 30_000 || (peer != null && entry.state["meshboard"]?.jsonObject?.get("peerId")?.jsonPrimitive?.contentOrNull == peer)) }.keys.toList()
         for (id in removed) entries[id] = entries.getValue(id).copy(state = null)
         return removed.takeIf { it.isNotEmpty() }?.let(::encode)
     }
+    fun participants(): List<PeerPresence> = entries.filterKeys { it != clientId }.values.mapNotNull { entry ->
+        entry.state?.get("meshboard")?.jsonObject?.let(::presence)
+    }.distinctBy { it.peerId }.sortedBy { it.peerId }
     fun previews(): Map<String, BoardElement> = entries.filterKeys { it != clientId }.mapNotNull { (id, entry) ->
         entry.state?.get("meshboard")?.jsonObject?.get("preview")?.takeUnless { it == JsonNull }?.let { id.toString() to Wire.element(it) }
     }.toMap()

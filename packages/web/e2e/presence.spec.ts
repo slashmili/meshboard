@@ -1,0 +1,37 @@
+import { expect, test } from '@playwright/test'
+
+test('encrypted session labels and cursors clear on exit, blur and creator departure without entering history', async ({page,browser}, info) => {
+  const signals: string[] = []
+  page.on('websocket', socket => socket.on('framesent', frame => signals.push(String(frame.payload))))
+  await page.goto('/')
+  await page.getByRole('button', {name:'Share board',exact:true}).click()
+  const invite = await page.getByLabel('Board invite', {exact:true}).inputValue()
+  await page.getByRole('button', {name:'Close sharing'}).click()
+  const context = await browser.newContext(), peer = await context.newPage()
+  try {
+    await peer.goto(invite)
+    await expect(page.getByTestId('connection-status')).toContainText('1 peer', {timeout:25000})
+    await page.getByRole('button', {name:'Help and keyboard shortcuts'}).click()
+    await page.getByLabel('Your name for this session').fill('Neon-Presence-Marker')
+    await page.getByRole('button', {name:'Use name',exact:true}).click()
+    await page.getByRole('button', {name:'Close help'}).click()
+    await page.mouse.move(600,400)
+    await expect(peer.getByTestId('remote-cursors')).toContainText('Neon-Presence-Marker')
+    await expect(peer.getByRole('button', {name:'Undo',exact:true})).toBeDisabled()
+    await peer.screenshot({path:info.outputPath('encrypted-presence.png')})
+    await page.mouse.move(20,20)
+    await expect(peer.getByTestId('remote-cursors').locator(':scope > *')).toHaveCount(0)
+    await page.mouse.move(650,420)
+    await expect(peer.getByTestId('remote-cursors')).toContainText('Neon-Presence-Marker')
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await expect(peer.getByTestId('remote-cursors').locator(':scope > *')).toHaveCount(0)
+    await page.mouse.move(680,440)
+    await expect(peer.getByTestId('remote-cursors')).toContainText('Neon-Presence-Marker')
+    expect(signals.join('')).not.toContain('Neon-Presence-Marker')
+    await page.close()
+    await expect(peer.getByTestId('remote-cursors').locator(':scope > *')).toHaveCount(0)
+    await expect(peer.getByTestId('connection-status')).toContainText('Waiting for a peer')
+    await peer.getByRole('button', {name:'Help and keyboard shortcuts'}).click()
+    await expect(peer.getByRole('list', {name:'Connected participants'}).locator('li')).toHaveCount(0)
+  } finally { await context.close() }
+})

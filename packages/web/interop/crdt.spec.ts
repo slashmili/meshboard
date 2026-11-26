@@ -297,3 +297,29 @@ test('periodic reconciliation repairs missed inserts and deletes on an open chan
 test('attached connectors follow remote moves, deletion, undo and reload', async ({ page, native }) => {
   await connectorsInterop(page, native)
 })
+
+
+test('encrypted presence crosses native and web without CRDT history and clears on disconnect', async ({page,native}) => {
+  const link = await invite(page)
+  native.send({type:'join',invite:link})
+  await expect.poll(() => native.state().connected, {timeout:30000}).toBe(1)
+  await page.getByRole('button', {name:'Help and keyboard shortcuts'}).click()
+  await page.getByLabel('Your name for this session').fill('Web presence 🌈')
+  await page.getByRole('button', {name:'Use name',exact:true}).click()
+  await page.getByRole('button', {name:'Close help'}).click()
+  const bounds = await page.getByRole('img', {name:'Drawing canvas'}).boundingBox()
+  const expected = {x:600 - bounds!.x,y:400 - bounds!.y}
+  await page.mouse.move(600,400)
+  await expect.poll(() => native.state().participants?.map(p => p.name)).toEqual(['Web presence 🌈'])
+  await expect.poll(() => native.state().participants?.[0].cursor).toEqual(expected)
+  native.send({type:'preview',element:stroke('native-presence')})
+  await expect(page.getByTestId('remote-cursors')).toContainText('Guest')
+  await expect(elements(page)).toHaveCount(0)
+  expect(native.state().elements).toHaveLength(0)
+  native.send({type:'preview',element:null})
+  await expect(page.getByTestId('remote-cursors').locator(':scope > *')).toHaveCount(0)
+  native.send({type:'leave'})
+  await expect(page.getByTestId('connection-status')).toContainText('Waiting for a peer')
+  await page.getByRole('button', {name:'Help and keyboard shortcuts'}).click()
+  await expect(page.getByRole('list', {name:'Connected participants'}).locator('li')).toHaveCount(0)
+})

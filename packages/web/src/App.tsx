@@ -1,3 +1,4 @@
+import { presenceColor } from '@meshboard/shared-protocol'
 import { resolveConnector } from './connectors'
 import { importImage } from './images'
 import { marquee, selectionBounds } from './selection'
@@ -87,6 +88,8 @@ export function App() {
   const [imageError, setImageError] = useState('')
   const [imageBusy, setImageBusy] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [participantName, setParticipantName] = useState(session.displayName)
+  const [participantError, setParticipantError] = useState(false)
   const [inputCopyStatus, setInputCopyStatus] = useState('')
   const helpDialog = useRef<HTMLDialogElement>(null)
   const clearDialog = useRef<HTMLDialogElement>(null)
@@ -160,7 +163,12 @@ export function App() {
         {imageError && <div className="connection-error" role="alert">{imageError}<button onClick={() => setImageError('')}>Dismiss</button></div>}
         {session.error && <div className="connection-error" role="alert"><span>{session.error}</span>{session.room && <button onClick={session.retry}>Retry</button>}</div>}
         <div className="canvas-surface">
-          <svg ref={board.svgRef} className={`canvas ${board.spaceDown || tool === 'hand' ? 'canvas-pan' : tool === 'eraser' ? 'canvas-eraser' : ''}`} aria-label="Drawing canvas" aria-describedby="canvas-instructions" tabIndex={0} {...board.pointerHandlers} onContextMenu={event => event.preventDefault()}>
+          <svg ref={board.svgRef} className={`canvas ${board.spaceDown || tool === 'hand' ? 'canvas-pan' : tool === 'eraser' ? 'canvas-eraser' : ''}`} aria-label="Drawing canvas" aria-describedby="canvas-instructions" tabIndex={0} {...board.pointerHandlers} onPointerMove={event => {
+            board.pointerHandlers.onPointerMove(event)
+            if (event.pointerType === 'touch') { session.cursor(null); return }
+            const bounds = event.currentTarget.getBoundingClientRect()
+            session.cursor({ x: (event.clientX - bounds.left - x) / zoom, y: (event.clientY - bounds.top - y) / zoom })
+          }} onPointerLeave={() => session.cursor(null)} onPointerCancel={event => { board.pointerHandlers.onPointerCancel(event); session.cursor(null) }} onContextMenu={event => event.preventDefault()}>
             <defs><pattern id="grid" width={24 * zoom} height={24 * zoom} patternUnits="userSpaceOnUse" x={x} y={y}><circle cx={1} cy={1} r={0.8} fill={canvas.grid} /></pattern></defs>
             <rect width="100%" height="100%" fill="url(#grid)" pointerEvents="none" />
             <g transform={`translate(${x} ${y}) scale(${zoom})`} pointerEvents="none" data-testid="drawing-elements">
@@ -176,6 +184,10 @@ export function App() {
               {marquee(board.selection) && <rect {...marquee(board.selection)!} fill={`${canvas.selection}15`} stroke={canvas.selection} strokeWidth={1 / zoom} />}
             </g>}
             <g transform={`translate(${x} ${y}) scale(${zoom})`} pointerEvents="none" opacity={0.65} data-testid="remote-drafts">{remoteDrafts.map(element => <Element key={element.id} element={element} dark={theme.dark} />)}</g>
+            <g pointerEvents="none" data-testid="remote-cursors">{session.peers.filter(peer => peer.cursor).map(peer => <g key={peer.peerId} transform={`translate(${peer.cursor!.x * zoom + x} ${peer.cursor!.y * zoom + y})`}>
+              <path d="M0 0L4 16L8 10L14 8Z" fill={displayColor(presenceColor(peer.peerId), theme.dark)} stroke={canvas.paper} strokeWidth={1.5} />
+              <text x={13} y={23} fontSize={12} fontWeight={600} fill={displayColor(presenceColor(peer.peerId), theme.dark)} stroke={canvas.paper} strokeWidth={3} paintOrder="stroke">{peer.name}</text>
+            </g>)}</g>
           </svg>
         </div>
 
@@ -245,6 +257,14 @@ export function App() {
         <span className="eyebrow">MAKE YOURSELF AT HOME</span>
         <h2 id="help-title">A few handy shortcuts</h2>
         <label className="theme-control">Appearance <select aria-label="Appearance" value={theme.mode} onChange={event => theme.setMode(event.target.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <label className="invite-label" htmlFor="participant-name">Your name for this session</label>
+        <form onSubmit={event => { event.preventDefault(); setParticipantError(!session.renameParticipant(participantName)) }}>
+          <input id="participant-name" maxLength={32} value={participantName} onChange={event => setParticipantName(event.target.value)} />
+          <button className="quiet-button" type="submit">Use name</button>
+        </form>
+        {participantError && <p role="alert">Enter a nonempty name of up to 32 characters.</p>}
+        <p>Names are session labels, not verified identities. Everyone with the invite has equal access.</p>
+        <ul aria-label="Connected participants">{session.peers.map(peer => <li key={peer.peerId}>{peer.name}</li>)}</ul>
         <div className="shortcuts">{TOOLS.map(item => <div key={item.id}><span>{item.label}</span><kbd>{item.key}</kbd></div>)}<div><span>Undo / redo</span><kbd>Ctrl/⌘ Z / Shift Z</kbd></div><div><span>Temporary pan</span><kbd>Space + drag</kbd></div><div><span>Square, circle, snapped line</span><kbd>Shift + drag</kbd></div></div>
         <p>Scroll to pan. Use Ctrl/⌘ + scroll to zoom, or pinch with two fingers on a touch screen. The eraser removes whole strokes and shapes.</p>
         <div className="local-notice"><strong>A board that lives in the moment</strong><p>Use Share to invite another browser. Strokes and erasing sync live. Refreshing a shared board restores it from a connected participant; once everyone leaves, it is gone. Invites authenticate peers and board traffic is end-to-end encrypted. Anyone with the link can read and edit the board.</p></div>

@@ -7,6 +7,7 @@ data class BoardState(
     val invite: String = "", val connected: Int = 0, val connecting: Int = 0,
     val canUndo: Boolean = false, val canRedo: Boolean = false,
     val signaling: Boolean = false, val relayed: Int = 0, val error: String? = null,
+    val participants: List<PeerPresence> = emptyList(),
 ) {
     val connectionLabel get() = when {
         invite.isEmpty() -> "Local only"

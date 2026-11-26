@@ -1,0 +1,91 @@
+{
+  "valid": [
+    {
+      "peerId": "peer-a"
+    },
+    {
+      "peerId": "peer-a",
+      "name": "Neon \ud83c\udf08",
+      "cursor": {
+        "x": -10000000,
+        "y": 10000000
+      }
+    },
+    {
+      "peerId": "peer-b",
+      "name": "<Guest>",
+      "cursor": null
+    },
+    {
+      "peerId": "peer",
+      "name": "Neon\u00a0Mesh",
+      "cursor": null
+    }
+  ],
+  "invalid": [
+    {
+      "peerId": ""
+    },
+    {
+      "peerId": "bad id"
+    },
+    {
+      "peerId": "peer",
+      "name": ""
+    },
+    {
+      "peerId": "peer",
+      "name": " Guest"
+    },
+    {
+      "peerId": "peer",
+      "name": "Guest\ufeff"
+    },
+    {
+      "peerId": "peer",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "peerId": "peer",
+      "name": "a\u0000b"
+    },
+    {
+      "peerId": "peer",
+      "name": null
+    },
+    {
+      "peerId": "peer",
+      "cursor": {
+        "x": 10000001,
+        "y": 0
+      }
+    },
+    {
+      "peerId": "peer",
+      "cursor": {
+        "x": "1",
+        "y": 0
+      }
+    },
+    {
+      "peerId": "peer",
+      "cursor": {
+        "x": 1,
+        "y": 0,
+        "pressure": 1
+      }
+    },
+    {
+      "peerId": "peer",
+      "name": "\u00a0Guest"
+    },
+    {
+      "peerId": "peer",
+      "name": "Neon\u0085Mesh"
+    },
+    {
+      "peerId": "peer",
+      "name": "Guest\u2028"
+    }
+  ]
+}

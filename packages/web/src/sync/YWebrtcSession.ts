@@ -1,7 +1,7 @@
 import { WebrtcProvider, type WebrtcConn } from 'y-webrtc'
 import * as decoding from 'lib0/decoding'
 import * as Y from 'yjs'
-import { elementSchema, rtcConfigSchema, type BoardElement } from '@meshboard/shared-protocol'
+import { elementSchema, rtcConfigSchema, AwarenessBudget, cursorSchema, presenceNameSchema, presenceSchema, PRESENCE_INTERVAL_MS, type Cursor, type PeerPresence, type BoardElement } from '@meshboard/shared-protocol'
 import { SecureChannel, SECURE_CHANNEL } from './SecureChannel'
 import { CrdtDocument } from './CrdtDocument'
 import { INITIAL_STATUS, type SessionStatus } from './SessionStatus'
@@ -17,7 +17,7 @@ type SimplePeer = {
   prependListener(event: 'signal', fn: (signal: { sdp?: string }) => void): void
 }
 type OutgoingMessage = { message?: Uint8Array; frames?: Uint8Array[]; next: number }
-type PeerState = { queue: OutgoingMessage[]; bytes: number; relay: boolean; secure?: SecureChannel; draining: boolean; deadline: ReturnType<typeof setTimeout> }
+type PeerState = { awareness: AwarenessBudget; queue: OutgoingMessage[]; bytes: number; relay: boolean; secure?: SecureChannel; draining: boolean; deadline: ReturnType<typeof setTimeout> }
 
 /** Actual upstream provider; hooks are limited to input validation, bounded I/O,
  * negotiated large-message fragmentation and disabling same-browser shortcuts. */
@@ -28,12 +28,22 @@ export class YWebrtcSession {
   private timer?: ReturnType<typeof setInterval>
   private previewTimer?: ReturnType<typeof setTimeout>
   private pendingPreview: BoardElement | null = null
+  private pendingCursor: Cursor | null = null
+  private displayName = `Guest ${crypto.randomUUID().slice(0, 4).toUpperCase()}`
+  private readonly blurred = () => { this.pendingPreview = null; this.pendingCursor = null; this.publishAwareness() }
+  private readonly hidden = () => {
+    if (globalThis.document?.hidden) { this.pendingPreview = null; this.pendingCursor = null }
+    this.publishAwareness()
+  }
   private peers = new Map<WebrtcConn, PeerState>()
   private shown = new Set<string>()
   private status = { ...INITIAL_STATUS }
   constructor(private room: string, private key: string, private document: CrdtDocument,
     private onStatus: (status: SessionStatus) => void,
-    private onPreview: (id: string, element: BoardElement | null) => void) {}
+    private onPreview: (id: string, element: BoardElement | null) => void,
+    private onPresence: (peers: PeerPresence[]) => void = () => {}, name?: string) {
+    if (name) this.displayName = presenceNameSchema.parse(name)
+  }
 
   async start() {
     try {
@@ -63,8 +73,9 @@ export class YWebrtcSession {
       }
       await provider.key
       if (this.stopped) return
-      const room = provider.room!
-      provider.awareness.setLocalState({ meshboard: { peerId: room.peerId, preview: null } })
+      this.publishAwareness()
+      globalThis.document.addEventListener('visibilitychange', this.hidden)
+      window.addEventListener('blur', this.blurred)
       let ticks = 0
       this.timer = setInterval(() => {
         this.flush()
@@ -76,7 +87,7 @@ export class YWebrtcSession {
     }
   }
 
-  private validate(bytes: Uint8Array) {
+  private validate(bytes: Uint8Array, state?: PeerState) {
     if (!bytes.length || bytes.length > MAX_Y_MESSAGE) throw new Error('Invalid message size')
     const decoder = decoding.createDecoder(bytes)
     switch (decoding.readVarUint(decoder)) {
@@ -88,6 +99,7 @@ export class YWebrtcSession {
         break
       }
       case 1: {
+        state?.awareness.accept(bytes.length)
         const update = decoding.createDecoder(decoding.readVarUint8Array(decoder))
         const count = decoding.readVarUint(update)
         if (count > 64) throw new Error('Too many awareness clients')
@@ -103,6 +115,7 @@ export class YWebrtcSession {
           const value = JSON.parse(raw)
           if (value !== null && (typeof value !== 'object' || Array.isArray(value))) throw new Error('Invalid awareness')
           if (value?.meshboard != null && (typeof value.meshboard !== 'object' || Array.isArray(value.meshboard))) throw new Error('Invalid Meshboard awareness')
+          if (value?.meshboard != null) presenceSchema.parse(value.meshboard)
           if (value?.meshboard?.preview != null) elementSchema.parse(value.meshboard.preview)
         }
         if (decoding.hasContent(update)) throw new Error('Trailing awareness data')
@@ -117,7 +130,7 @@ export class YWebrtcSession {
     for (const conn of this.provider?.room?.webrtcConns.values() ?? []) {
       if (this.peers.has(conn)) continue
       const peer = conn.peer as SimplePeer
-      const state: PeerState = { queue: [], bytes: 0, relay: false, draining: false,
+      const state: PeerState = { awareness: new AwarenessBudget(), queue: [], bytes: 0, relay: false, draining: false,
         deadline: setTimeout(() => { peer.destroy(new Error('Peer authentication timed out.')) }, 20_000) }
       this.peers.set(conn, state)
       const send = peer.send.bind(peer)
@@ -145,7 +158,7 @@ export class YWebrtcSession {
         } catch { fail(); resolveReady!() }
       })
       peer.on('close', () => {
-        clearTimeout(state.deadline); state.secure?.close(); state.queue.length = 0; state.bytes = 0; resolveReady!()
+        clearTimeout(state.deadline); state.secure?.close(); state.queue.length = 0; state.bytes = 0; resolveReady!(); this.showAwareness()
       })
       const receive = peer.listeners('data')
       peer.removeAllListeners('data')
@@ -164,7 +177,7 @@ export class YWebrtcSession {
           if (result.admitted) { clearTimeout(state.deadline); this.report(); this.drain(peer, state, send) }
           if (result.data) {
             const message = assembler.accept(result.data)
-            if (message) { this.validate(message); for (const listener of receive) listener(message) }
+            if (message) { this.validate(message, state); for (const listener of receive) listener(message) }
           }
         }).catch(fail).finally(() => { incomingBytes -= copy.length; incomingFrames-- })
       })
@@ -204,6 +217,7 @@ export class YWebrtcSession {
       connected: connected.length, connecting: [...this.peers].filter(([conn, state]) => !state.secure?.authenticated && !conn.closed).length,
       relay: connected.filter(([, state]) => state.relay).length }
     this.onStatus(this.status)
+    this.showAwareness()
   }
   private async routes() {
     for (const [conn, state] of this.peers) {
@@ -218,32 +232,52 @@ export class YWebrtcSession {
     }
   }
   private showAwareness() {
-    const next = new Set<string>()
-    for (const [id, state] of this.provider?.awareness.getStates() ?? []) {
+    const next = new Set<string>(), peers = new Map<string, PeerPresence>()
+    const admitted = new Set([...this.peers].filter(([conn, state]) => conn.connected && state.secure?.authenticated).map(([conn]) => conn.remotePeerId))
+    for (const [id, state] of this.provider?.awareness.getStates?.() ?? []) {
       if (id === this.document.ydoc.clientID) continue
+      const presence = presenceSchema.safeParse(state.meshboard)
+      if (!presence.success || !admitted.has(presence.data.peerId)) continue
+      const value = presence.data
+      peers.set(value.peerId, { ...value, name: value.name ?? `Guest ${value.peerId.slice(-4).toUpperCase()}` })
       const key = String(id), element = state.meshboard?.preview
       const parsed = elementSchema.safeParse(element)
       if (parsed.success) { next.add(key); this.onPreview(key, parsed.data) }
     }
     for (const id of this.shown) if (!next.has(id)) this.onPreview(id, null)
     this.shown = next
+    this.onPresence([...peers.values()].sort((a, b) => a.peerId.localeCompare(b.peerId)))
+  }
+  private publishAwareness() {
+    clearTimeout(this.previewTimer); this.previewTimer = undefined
+    const provider = this.provider
+    if (provider?.room) provider.awareness.setLocalState({ meshboard: {
+      peerId: provider.room.peerId, name: this.displayName,
+      cursor: globalThis.document?.hidden ? null : this.pendingCursor,
+      preview: globalThis.document?.hidden ? null : this.pendingPreview,
+    } })
+  }
+  private scheduleAwareness() {
+    if (!this.previewTimer) this.previewTimer = setTimeout(() => this.publishAwareness(), PRESENCE_INTERVAL_MS)
   }
   preview(element: BoardElement | null) {
-    // Awareness is ephemeral and deliberately smaller than committed strokes.
     this.pendingPreview = element && new TextEncoder().encode(JSON.stringify(element)).length <= 48 * 1024 ? element : null
-    const send = () => {
-      this.previewTimer = undefined
-      const provider = this.provider
-      if (provider?.room) provider.awareness.setLocalState({ meshboard: { peerId: provider.room.peerId, preview: this.pendingPreview } })
-    }
-    if (!element) { clearTimeout(this.previewTimer); send() }
-    else if (!this.previewTimer) this.previewTimer = setTimeout(send, 50)
+    this.scheduleAwareness()
   }
+  cursor(cursor: Cursor | null) {
+    const parsed = cursorSchema.safeParse(cursor)
+    this.pendingCursor = parsed.success ? parsed.data : null
+    this.scheduleAwareness()
+  }
+  name(name: string) { this.displayName = presenceNameSchema.parse(name); this.scheduleAwareness() }
   dispose() {
+    globalThis.document?.removeEventListener('visibilitychange', this.hidden)
+    globalThis.window?.removeEventListener('blur', this.blurred)
     this.stopped = true; this.controller.abort(); clearInterval(this.timer); clearTimeout(this.previewTimer)
     this.provider?.disconnect(); this.provider?.destroy(); this.provider?.awareness.destroy()
     for (const state of this.peers.values()) { clearTimeout(state.deadline); state.secure?.close() }
     this.peers.clear(); this.senders.clear()
     for (const id of this.shown) this.onPreview(id, null)
+    this.shown.clear(); this.onPresence([])
   }
 }

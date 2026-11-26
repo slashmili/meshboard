@@ -78,6 +78,7 @@ class DesktopController(private val forceRelay: Boolean = false, private val crd
         val open = peers.values.filter { it.open }
         val history = crdt.history()
         mutable.value = mutable.value.copy(canUndo = history.first, canRedo = history.second, elements = elements, previews = previews.values.toList(),
+        participants = awareness.participants().filter { presence -> peers[presence.peerId]?.open == true },
         connected = open.size, connecting = peers.size - open.size, relayed = open.count { it.relayed }, error = error)
     }
     override fun newId() = "${System.currentTimeMillis().toString(36)}-${UUID.randomUUID()}"
@@ -410,7 +411,7 @@ class DesktopController(private val forceRelay: Boolean = false, private val crd
             }
             1L -> {
                 val update = reader.bytes(); reader.end()
-                awareness.receive(update)?.let(::broadcastY)
+                awareness.receive(update, id)?.let(::broadcastY)
                 previews.clear(); previews.putAll(awareness.previews()); report()
             }
             3L -> { reader.end(); sendY(id, p, awareness.all()) }

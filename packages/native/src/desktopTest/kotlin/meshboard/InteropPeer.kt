@@ -18,6 +18,10 @@ fun main(args: Array<String>) = runBlocking {
                 put("error", state.error?.let(::JsonPrimitive) ?: JsonNull)
                 put("elements", JsonArray(state.elements.map(Wire::elementJson)))
                 put("previews", JsonArray(state.previews.map(Wire::elementJson)))
+                put("participants", JsonArray(state.participants.map { peer -> buildJsonObject {
+                    put("peerId", peer.peerId); put("name", peer.name)
+                    put("cursor", peer.cursor?.let { buildJsonObject { put("x", it.x); put("y", it.y) } } ?: JsonNull)
+                } }))
             }
             println("MESHBOARD $value")
         }
