@@ -43,6 +43,9 @@ and serves connection settings at `/api/rtc-config`. Both the app and local TURN
 relay bind to loopback. Keep both terminals open. Ctrl+C stops each service;
 `podman stop meshboard-turn-dev` also stops the development relay.
 
+The web canvas footer offers [PDF export](pdf-export.md), with local save/download
+and readable A4 pagination. Native PDF save/share is still pending.
+
 The default invite works **on this computer only**. Try two tabs, separate browser
 windows, or different browsers on the same computer. A phone cannot open your
 computer's `127.0.0.1` address, even via QR code. Other devices need a reachable

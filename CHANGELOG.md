@@ -2,6 +2,11 @@
 
 ## Unreleased — Phase 4
 
+### Web PDF export (MES-3)
+- Added: local PDF save/download with fixed-scale A4 landscape pagination, light-paper rendering of all committed element types, bounded output, cancellation and write-error handling.
+- Tested: layout/unit checks, Chromium download/cancel/error and multi-page representative exports; Poppler rendering visually verified Unicode, pressure, connectors and embedded images.
+- Pending: native PDF rendering/save/share, MES-23 board-name integration and additional browser/platform acceptance. See [PDF export](docs/pdf-export.md).
+
 ### System, Light and Dark appearance (MES-14)
 - Changed: Dark mode now includes the drawing canvas, replacing the light-paper rule. The canvas, grid, selection and arrow handles use dark colors, and dark ink is lightened for display only by a shared, deterministic contrast mapping. Stored element colors, history and sync are unchanged, so light and dark collaborators see the same board.
 - Added: native appearance choices persist across restarts (desktop Java Preferences, Android SharedPreferences, iOS NSUserDefaults). System remains the default.
