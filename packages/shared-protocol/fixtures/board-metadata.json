@@ -1,0 +1,81 @@
+{
+  "valid": [
+    {},
+    {
+      "name": "Neon Kernel Riot"
+    },
+    {
+      "name": "<plain text>"
+    },
+    {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "name": "🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩"
+    }
+  ],
+  "invalid": [
+    {
+      "name": ""
+    },
+    {
+      "name": "   "
+    },
+    {
+      "name": " trailing "
+    },
+    {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "name": "🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩🪩"
+    },
+    {
+      "name": "hello\nworld"
+    },
+    {
+      "name": "ab"
+    },
+    {
+      "name": null
+    },
+    {
+      "name": 12
+    },
+    {
+      "name": {
+        "nested": "no"
+      }
+    },
+    {
+      "other": "no"
+    },
+    {
+      "name": "﻿name"
+    },
+    {
+      "name": "name"
+    },
+    {
+      "name": " name"
+    },
+    {
+      "name": " name"
+    },
+    {
+      "name": " name"
+    },
+    {
+      "name": " name"
+    },
+    {
+      "name": "name﻿"
+    },
+    {
+      "name": "name"
+    },
+    {
+      "name": "name "
+    }
+  ]
+}

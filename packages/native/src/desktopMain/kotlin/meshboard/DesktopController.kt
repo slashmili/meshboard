@@ -26,7 +26,7 @@ class DesktopController(private val forceRelay: Boolean = false, private val crd
     override val state = mutable.asStateFlow()
     // Awareness and connection callbacks also report state. Decode an unchanged
     // board once instead of blocking the session executor on every such report.
-    private var crdt: CrdtBoard = CachedCrdtBoard(crdtFactory())
+    private var crdt: CrdtBoard = CachedCrdtBoard(crdtFactory()).also { it.initializeName(generateBoardName()) }
     private val elements get() = crdt.elements()
     private val channelLabel get() = SecureWire.CHANNEL
     private fun resetDocument() { crdt.close(); crdt = CachedCrdtBoard(crdtFactory()) }
@@ -77,9 +77,11 @@ class DesktopController(private val forceRelay: Boolean = false, private val crd
     private fun report(error: String? = mutable.value.error) {
         val open = peers.values.filter { it.open }
         val history = crdt.history()
-        mutable.value = mutable.value.copy(canUndo = history.first, canRedo = history.second, elements = elements, previews = previews.values.toList(),
+        mutable.value = mutable.value.copy(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME, canUndo = history.first, canRedo = history.second, elements = elements, previews = previews.values.toList(),
         connected = open.size, connecting = peers.size - open.size, relayed = open.count { it.relayed }, error = error)
     }
+    init { mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME) }
+    override fun rename(name: String) = post { local { rename(name) } }
     override fun newId() = "${System.currentTimeMillis().toString(36)}-${UUID.randomUUID()}"
     override fun put(element: BoardElement) = post {
         Wire.element(Wire.elementJson(element))
@@ -132,7 +134,7 @@ class DesktopController(private val forceRelay: Boolean = false, private val crd
     }
     override fun retry() = post { if (room.isNotEmpty()) begin(origin, room, keepDrawing = true) }
     override fun leave() = post {
-        disconnect(); room = ""; sessionKey = ""; resetDocument(); mutable.value = BoardState()
+        disconnect(); room = ""; sessionKey = ""; resetDocument(); crdt.initializeName(generateBoardName()); mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME)
     }
     private fun begin(base: String, id: String, keepDrawing: Boolean) {
         disconnect()
@@ -147,7 +149,7 @@ class DesktopController(private val forceRelay: Boolean = false, private val crd
             awarenessTask = later(10_000) { tick() }
         }
         awarenessTask = later(10_000) { tick() }
-        mutable.value = BoardState(elements = elements, canUndo = crdt.history().first, canRedo = crdt.history().second, invite = "$origin/#crdt=$room&key=$sessionKey")
+        mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME, elements = elements, canUndo = crdt.history().first, canRedo = crdt.history().second, invite = "$origin/#crdt=$room&key=$sessionKey")
         val current = generation
         val request = HttpRequest.newBuilder(URI("$origin/api/rtc-config")).timeout(Duration.ofSeconds(8)).GET().build()
         http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete { response, error -> post {

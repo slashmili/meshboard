@@ -111,6 +111,18 @@ pub fn call(handle: i64, operation: i32, input: &[u8]) -> Result<Vec<u8>, String
                 &serde_json::json!({"undo":board.can_undo(),"redo":board.can_redo()}),
             )
             .map_err(|e| e.to_string())?,
+            13 => serde_json::to_vec(&board.metadata().map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?,
+            14 | 15 => {
+                let name = std::str::from_utf8(input).map_err(|e| e.to_string())?;
+                if operation == 14 {
+                    board.rename(name)
+                } else {
+                    board.initialize_name(name)
+                }
+                .map_err(|e| e.to_string())?;
+                Vec::new()
+            }
             _ => return Err("Unknown CRDT operation".into()),
         }
     };
