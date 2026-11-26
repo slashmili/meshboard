@@ -44,7 +44,26 @@ hover/touch cursor/lifecycle integration remain pending. Apple sources are
 updated but Apple compilation/runtime, Android checks and physical-device
 acceptance have not run on this Linux host. This is not complete MES-4 acceptance.
 
-Local validation includes web/shared tests, focused Kotlin awareness tests,
-production build, a separate-browser encrypted presence flow, and a real
-Linux JVM/libwebrtc ↔ Chromium presence flow. Full commands and results are
-recorded on MES-4 in Linear.
+Local Linux validation used Node 22.23.4, pnpm 9.15.9 and JDK 21:
+
+- `pnpm check`, `pnpm test` and `pnpm build` passed. The full test run passed
+  43 shared, 94 web, 15 signaling, 18 Rust and eight Yjs/yrs compatibility tests.
+- `./packages/native/gradlew -p packages/native desktopTest --rerun --tests
+  meshboard.PresenceTest --tests meshboard.YWireTest` passed seven tests. The
+  forced task run ensures that external shared fixture changes are read.
+- `pnpm --filter @meshboard/web exec playwright test e2e/presence.spec.ts`
+  passed with a temporary equivalent configuration on isolated port 5175. The
+  test covers real separate Chromium contexts, names/cursors, pointer exit,
+  blur, creator departure, history isolation and absence of the name marker
+  from signaling. Its screenshot was visually inspected.
+- After `./packages/native/gradlew -p packages/native prepareInterop`,
+  `pnpm --filter @meshboard/web exec playwright test -c
+  playwright.crdt.config.ts -g 'encrypted presence crosses'` passed against
+  real Linux JVM/libwebrtc and Chromium peers, including both directions and
+  disconnect cleanup. This targeted direct-connection scenario does not
+  establish TURN or physical-device acceptance.
+- `git diff --check` passed.
+
+Linear issue/comment and roadmap writes were attempted, but follow-up reads
+did not expose those changes. External write-back remains unverified; the
+local evidence and pending platform scope above are the reliable handoff.
