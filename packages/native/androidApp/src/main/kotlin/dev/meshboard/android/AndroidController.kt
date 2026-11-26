@@ -26,7 +26,7 @@ class AndroidController(context: Context, private val forceRelay: Boolean = fals
     override val state = mutable.asStateFlow()
     // Reflection keeps the optional wrapper/library out of normal and release APKs.
     private fun newCrdt(): CrdtBoard = JvmCrdtBoard()
-    private var crdt = newCrdt()
+    private var crdt = newCrdt().also { it.initializeName(generateBoardName()) }
     private val elements get() = crdt.elements()
     private val channelLabel get() = SecureWire.CHANNEL
     private fun resetDocument() { crdt.close(); crdt = newCrdt() }
@@ -74,9 +74,11 @@ class AndroidController(context: Context, private val forceRelay: Boolean = fals
     private fun report(error: String? = mutable.value.error) {
         val open = peers.values.filter { it.open }
         val history = crdt.history()
-        mutable.value = mutable.value.copy(canUndo = history.first, canRedo = history.second, elements = elements, previews = previews.values.toList(), connected = open.size,
+        mutable.value = mutable.value.copy(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME, canUndo = history.first, canRedo = history.second, elements = elements, previews = previews.values.toList(), connected = open.size,
         connecting = peers.size - open.size, relayed = open.count { it.relayed }, error = error)
     }
+    init { mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME) }
+    override fun rename(name: String) = post { local { rename(name) } }
     override fun newId() = "${System.currentTimeMillis().toString(36)}-${UUID.randomUUID()}"
     override fun put(element: BoardElement) = post { Wire.element(Wire.elementJson(element)); local { put(element) } }
     override fun remove(ids: List<String>) = post { if (ids.isNotEmpty()) local { removeAll(ids) } }
@@ -115,7 +117,7 @@ class AndroidController(context: Context, private val forceRelay: Boolean = fals
     override fun validInvite(invite: String): Boolean = try { parseInvite(invite); true } catch (_: Exception) { false }
     override fun join(invite: String) = post { val (base, id, key) = parseInvite(invite); sessionKey = key; begin(base, id, false) }
     override fun retry() = post { if (room.isNotEmpty()) begin(origin, room, true) }
-    override fun leave() = post { disconnect(); room = ""; sessionKey = ""; resetDocument(); mutable.value = BoardState() }
+    override fun leave() = post { disconnect(); room = ""; sessionKey = ""; resetDocument(); crdt.initializeName(generateBoardName()); mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME) }
     // Keep the canonical invite unchanged. Only debug emulator network destinations use its host alias.
     private fun destination(url: String): String {
         if (!emulator) return url
@@ -134,7 +136,7 @@ class AndroidController(context: Context, private val forceRelay: Boolean = fals
             awarenessTask = later(10_000) { tick() }
         }
         awarenessTask = later(10_000) { tick() }
-        mutable.value = BoardState(elements = elements, canUndo = crdt.history().first, canRedo = crdt.history().second, invite = "$origin/#crdt=$room&key=$sessionKey")
+        mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME, elements = elements, canUndo = crdt.history().first, canRedo = crdt.history().second, invite = "$origin/#crdt=$room&key=$sessionKey")
         val current = generation
         http.newCall(Request.Builder().url(destination("$base/api/rtc-config")).build()).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = post { if (current == generation) report("Could not load connection settings. Check the app address and retry.") }

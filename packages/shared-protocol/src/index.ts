@@ -39,3 +39,5 @@ export const rtcConfigSchema = z.object({
   localDevelopment: z.boolean(),
 }).strict()
 export type RtcConfig = z.infer<typeof rtcConfigSchema>
+
+export { trimBoardName, boardNameSchema, boardMetadataSchema, generateBoardName, MAX_BOARD_NAME, DEFAULT_BOARD_NAME, type BoardMetadata } from './metadata.ts'
