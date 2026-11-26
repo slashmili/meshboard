@@ -1,15 +1,15 @@
 import { z } from 'zod'
 import { elementSchema, MAX_ELEMENTS, type BoardElement } from './index.ts'
+import { boardNameSchema } from './metadata.ts'
 
 export const MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024
 export const SNAPSHOT_VERSION = 1
+export const MAX_SNAPSHOT_DEPTH = 16
 
-// Matches the board metadata name contract; filenames are derived separately.
-const name = z.string().min(1).max(60).refine(value => value === value.trim() && !/[\u0000-\u001f\u007f-\u009f]/u.test(value) && !/[\uD800-\uDFFF]/u.test(value), 'Invalid board name')
 const snapshotSchema = () => z.object({
   format: z.literal('meshboard'),
   version: z.literal(SNAPSHOT_VERSION),
-  name,
+  name: boardNameSchema,
   elements: z.array(elementSchema).max(MAX_ELEMENTS),
 }).strict().superRefine((value, context) => {
   if (new Set(value.elements.map(element => element.id)).size !== value.elements.length)
@@ -20,10 +20,27 @@ const snapshotSchema = () => z.object({
 
 export type BoardSnapshot = z.infer<ReturnType<typeof snapshotSchema>>
 
+/** Bound parser recursion before parsing untrusted JSON; ignore escaped string content. */
+function validateDepth(json: string): void {
+  let depth = 0, inString = false, escaped = false
+  for (const character of json) {
+    if (inString) {
+      if (escaped) escaped = false
+      else if (character === '\\') escaped = true
+      else if (character === '"') inString = false
+    } else if (character === '"') inString = true
+    else if (character === '{' || character === '[') {
+      if (++depth > MAX_SNAPSHOT_DEPTH) throw new Error('Snapshot nesting exceeds 16 containers.')
+    } else if (character === '}' || character === ']') depth--
+  }
+}
+
 /** Validate the entire portable file before preparing a fresh session. */
 export function decodeSnapshot(bytes: Uint8Array): BoardSnapshot {
   if (bytes.length === 0 || bytes.length > MAX_SNAPSHOT_BYTES) throw new Error('Snapshot exceeds the 2 MiB file limit.')
-  return snapshotSchema().parse(JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)))
+  const json = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  validateDepth(json)
+  return snapshotSchema().parse(JSON.parse(json))
 }
 
 /** Allowlist visible board data: transport state and CRDT history cannot leak. */

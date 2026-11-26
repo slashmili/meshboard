@@ -22,7 +22,7 @@ export const elementSchema = z.object({
   text: z.string().min(1).max(500).refine(value => !/[\uD800-\uDFFF]/u.test(value), 'Text must contain valid Unicode').optional(),
 }).strict().refine(value => [value.startAttachment,value.endAttachment].every(a => !a || (value.type === 'arrow' && a.id !== value.id)), 'Only arrows attach to other objects').refine(value => (value.type === 'image') === (value.image !== undefined), 'Only images require image data').refine(value => value.type === 'pen' || value.points.length === 2, 'Shapes need two points').refine(value => (value.type === 'text' || value.type === 'sticky') === (value.text !== undefined), 'Only text boxes and notes require text').refine(value => value.type === 'pen' || value.points.every(p => p.pressure === undefined), 'Only pen strokes support pressure')
 export type BoardElement = z.infer<typeof elementSchema>
-export { decodeSnapshot, encodeSnapshot, snapshotFilename, MAX_SNAPSHOT_BYTES, SNAPSHOT_VERSION, type BoardSnapshot } from './snapshot.ts'
+export { decodeSnapshot, encodeSnapshot, snapshotFilename, MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_DEPTH, SNAPSHOT_VERSION, type BoardSnapshot } from './snapshot.ts'
 
 const description = z.object({ type: z.enum(['offer', 'answer']), sdp: z.string().startsWith('v=0').max(24_000) }).strict()
 const candidate = z.object({

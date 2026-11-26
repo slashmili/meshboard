@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodeSnapshot, encodeSnapshot, MAX_SNAPSHOT_BYTES, snapshotFilename } from './index'
+import { decodeSnapshot, encodeSnapshot, MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_DEPTH, snapshotFilename } from './index'
 import fixtures from '../fixtures/snapshots.json'
 
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value))
@@ -11,6 +11,10 @@ describe('portable snapshot shared TypeScript/Kotlin fixtures', () => {
   })
   for (const [index, fixture] of fixtures.invalid.entries()) it(`rejects invalid shared fixture ${index}`, () => {
     expect(() => decodeSnapshot(bytes(fixture))).toThrow()
+  })
+  for (const [index, fixture] of fixtures.invalidJson.entries()) it(`rejects escaped invalid Unicode fixture ${index}`, () => {
+    expect(() => decodeSnapshot(new TextEncoder().encode(fixture))).toThrow()
+    expect(() => encodeSnapshot(JSON.parse(fixture).name, [])).toThrow()
   })
   it('retains all element types, Unicode, pressure and attachment IDs', () => {
     const snapshot = decodeSnapshot(bytes(fixtures.valid[0]))
@@ -32,6 +36,22 @@ describe('portable snapshot shared TypeScript/Kotlin fixtures', () => {
     const text = new TextDecoder().decode(encodeSnapshot(live.name, live.elements))
     expect(JSON.parse(text)).toEqual({ format: 'meshboard', version: 1, name: live.name, elements: [] })
     expect(text).not.toMatch(/SECRET|ROOM|CIPHER|PRESENCE/)
+  })
+  it('rejects deeply nested input before parsing, with the previous snapshot untouched', () => {
+    const previous = decodeSnapshot(bytes(fixtures.valid[0]))
+    const before = encodeSnapshot(previous.name, previous.elements)
+    for (const depth of [MAX_SNAPSHOT_DEPTH + 1, Math.floor(MAX_SNAPSHOT_BYTES / 2) - 1]) {
+      const hostile = new TextEncoder().encode('['.repeat(depth) + '0' + ']'.repeat(depth))
+      expect(hostile.length).toBeLessThanOrEqual(MAX_SNAPSHOT_BYTES)
+      expect(() => decodeSnapshot(hostile)).toThrow('Snapshot nesting exceeds 16 containers.')
+    }
+    expect(encodeSnapshot(previous.name, previous.elements)).toEqual(before)
+  })
+  it('does not count nested punctuation or escaped quotes in text strings', () => {
+    const original = decodeSnapshot(bytes(fixtures.valid[0]))
+    const text = original.elements.find(element => element.type === 'text')!
+    const punctuation = { ...text, text: '[{'.repeat(50) + '\\"' + ']}'.repeat(50) }
+    expect(decodeSnapshot(encodeSnapshot(original.name, [punctuation])).elements).toEqual([punctuation])
   })
   it('creates bounded portable filenames without paths', () => {
     expect(snapshotFilename('../../Neon: Kernel/Riot')).toBe('Neon-Kernel-Riot.meshboard')

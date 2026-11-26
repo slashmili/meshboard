@@ -18,6 +18,12 @@ class BoardSnapshotTest {
         fixtures().getValue("invalid").jsonArray.forEach { fixture ->
             assertFails(fixture.toString()) { BoardSnapshots.decode(fixture.toString().encodeToByteArray()) }
         }
+        fixtures().getValue("invalidJson").jsonArray.forEach { fixture ->
+            val json = fixture.jsonPrimitive.content
+            assertFails { BoardSnapshots.decode(json.encodeToByteArray()) }
+            val name = Json.parseToJsonElement(json).jsonObject.text("name")
+            assertFails { BoardSnapshots.encode(BoardSnapshot(name, emptyList())) }
+        }
     }
 
     @Test fun allTypesPressureUnicodeAndDanglingAttachmentsSurvive() {
@@ -35,5 +41,24 @@ class BoardSnapshotTest {
         assertEquals("Neon-Kernel-Riot.meshboard", BoardSnapshots.filename("../../Neon: Kernel/Riot"))
         assertEquals("Meshboard.meshboard", BoardSnapshots.filename("🌈"))
         assertEquals("Meshboard-CON.meshboard", BoardSnapshots.filename("CON"))
+    }
+
+    @Test fun rejectsDeepNestingBeforeRecursiveParserWithoutChangingPreviousContent() {
+        val previous = BoardSnapshots.decode(fixtures().getValue("valid").jsonArray.first().toString().encodeToByteArray())
+        val before = BoardSnapshots.encode(previous)
+        for (depth in listOf(BoardSnapshots.MAX_DEPTH + 1, BoardSnapshots.MAX_BYTES / 2 - 1)) {
+            val hostile = ("[".repeat(depth) + "0" + "]".repeat(depth)).encodeToByteArray()
+            assertTrue(hostile.size <= BoardSnapshots.MAX_BYTES)
+            val failure = assertFailsWith<IllegalArgumentException> { BoardSnapshots.decode(hostile) }
+            assertEquals("Snapshot nesting exceeds 16 containers.", failure.message)
+        }
+        assertContentEquals(before, BoardSnapshots.encode(previous))
+    }
+
+    @Test fun quotedPunctuationDoesNotContributeToNesting() {
+        val snapshot = BoardSnapshots.decode(fixtures().getValue("valid").jsonArray.first().toString().encodeToByteArray())
+        val text = snapshot.elements.first { it.type == "text" }.copy(text = "[{".repeat(50) + "\\\"" + "]}".repeat(50))
+        val punctuation = snapshot.copy(elements = listOf(text))
+        assertEquals(punctuation, BoardSnapshots.decode(BoardSnapshots.encode(punctuation)))
     }
 }

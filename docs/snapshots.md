@@ -1,6 +1,9 @@
 # Portable board snapshots (version 1)
 
 The `.meshboard` file format is UTF-8 JSON, at most 2 MiB (2,097,152 bytes).
+Before either platform's JSON parser runs, a quote/escape-aware scan rejects
+container nesting deeper than 16 (the root object is depth 1). Current elements
+need at most five levels; brackets and quotes inside strings do not count.
 The complete object contains exactly these fields:
 
 ```json
@@ -8,7 +11,10 @@ The complete object contains exactly these fields:
 ```
 
 `name` is trimmed, nonempty plain text, at most 60 UTF-16 code units, with valid
-Unicode and no C0/C1 controls. `elements` contains the existing
+Unicode and no C0/C1 controls. Trimming uses the shared board-metadata contract:
+the frozen Unicode White_Space set plus BOM, on both platforms. Export/import
+rejects names with this whitespace at either edge rather than changing the name.
+`elements` contains the existing
 atomic [shared element format](../packages/shared-protocol/README.md), at most
 2,000 elements with unique IDs, at most 12,000 points per element and eight
 embedded images. Image, text, coordinate, width, pressure and attachment limits
@@ -34,3 +40,19 @@ containing the original CRDT state and invitation, preserving reconnect semantic
 Current increment provides matching TypeScript/Kotlin codecs, shared fixtures
 and validation tests. Application file pickers, fresh-session controller wiring,
 image decode preflight and live encrypted import acceptance are pending.
+
+## Local validation — 2026-11-26
+
+The codec hardening increment passed with pinned Node 22.23.4/pnpm 9.15.9:
+all 70 shared-protocol tests, workspace `check` and production `build`.
+Pinned JDK 21 Gradle focused `BoardSnapshotTest` and `BoardMetadataTest` passed
+seven tests on Linux/JVM. Shared fixtures exercise BOM/FEFF, NEL, NBSP and
+unmatched UTF-16 surrogates; both codecs reject near-2-MiB hostile nesting before
+parsing, preserve previously decoded content, and ignore escaped punctuation in
+text strings when counting nesting. Native export validates UTF-16 before UTF-8
+encoding can replace invalid surrogate code units.
+
+These checks do not establish application import/export, runtime file interchange,
+encrypted imported-board joining, CI, other operating systems or physical-device
+acceptance. The initial codec increment also passed 90 web and 15 signaling
+tests locally; those suites were not rerun for this narrow hardening increment.
