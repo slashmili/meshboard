@@ -134,7 +134,7 @@ kbd { font-family: inherit; color: #8a967c; padding: 2px 5px; border: 1px solid 
   .local-badge { font-size: 10px; padding: 6px 8px; }
   .header .local-badge { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
   .share-button { padding: 8px; }
-  .share-button span { display: none; }
+  .share-button span, .recovery-button span { display: none; }
   .connection-error { top: 126px; }
   .header-actions { gap: 5px; }
   .tool-panel { top: 16px; left: 50%; transform: translateX(-50%); flex-direction: row; padding: 5px; gap: 3px; border-radius: 12px; }
@@ -207,3 +207,5 @@ kbd { font-family: inherit; color: #8a967c; padding: 2px 5px; border: 1px solid 
 .input-diagnostics p { margin: 8px 0; }
 .input-diagnostics pre { max-height: 140px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; user-select: text; }
 .input-diagnostics button { padding: 6px 10px; }
+
+.recovery-entry { padding: 12px 0; border-bottom: 1px solid currentColor; }
