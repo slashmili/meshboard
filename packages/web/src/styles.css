@@ -207,3 +207,13 @@ kbd { font-family: inherit; color: #8a967c; padding: 2px 5px; border: 1px solid 
 .input-diagnostics p { margin: 8px 0; }
 .input-diagnostics pre { max-height: 140px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; user-select: text; }
 .input-diagnostics button { padding: 6px 10px; }
+
+.board-title { min-width: 0; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; background: none; border: none; color: inherit; text-align: left; cursor: pointer; }
+.board-options { position: relative; }
+.board-options summary { display: grid; place-items: center; width: 36px; height: 36px; list-style: none; cursor: pointer; border-radius: 8px; }
+.board-options summary::-webkit-details-marker { display: none; }
+.board-options summary:focus-visible { outline: 2px solid currentColor; }
+.board-options > div { position: absolute; top: 44px; right: 0; width: 240px; padding: 12px; z-index: 30; border: 1px solid #a6b5a0; border-radius: 10px; background: var(--panel-bg, #f9fcf5); box-shadow: 0 8px 24px #0002; }
+.board-options strong { display: block; overflow-wrap: anywhere; margin-bottom: 8px; }
+.board-options button { width: 100%; padding: 8px; }
+[data-theme='dark'] .board-options > div { background: #24352d; }

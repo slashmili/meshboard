@@ -29,7 +29,7 @@ fun MainViewController(network: AppleNetwork, origin: String, scanner: QrScanner
         }
         DisposableEffect(controller) { onDispose { controller.close() } }
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-            MobileBoardApp(controller, origin, boardTitle = "Meshboard", appearanceStore = appearance, scanner = { events ->
+            MobileBoardApp(controller, origin, appearanceStore = appearance, scanner = { events ->
                 DisposableEffect(scanner, events) {
                     scanner.start(events)
                     onDispose { scanner.stop() }

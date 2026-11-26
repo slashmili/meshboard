@@ -1,0 +1,30 @@
+import { expect, test } from '@playwright/test'
+
+test('creates a cosmetic name and supports rename, cancel and undo', async ({ page }) => {
+  await page.goto('/')
+  const title = page.getByRole('button', { name: 'Rename board', exact: true })
+  const generated = await title.getAttribute('title')
+  expect(generated).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+ [A-Z][a-z]+$/)
+  await title.click()
+  const name = page.getByRole('textbox', { name: 'Board name', exact: true })
+  await name.fill('<Literal board name>')
+  await name.press('Enter')
+  await expect(title).toContainText('<Literal board name>')
+  await title.click(); await name.fill('Cancelled'); await name.press('Escape')
+  await expect(title).toContainText('<Literal board name>')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(title).toContainText(generated!)
+  await page.getByRole('button', { name: 'Redo', exact: true }).click()
+  await expect(title).toContainText('<Literal board name>')
+})
+
+test('keeps rename reachable in the compact phone header', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByLabel('Board options', { exact: true }).click()
+  await page.getByRole('button', { name: 'Rename board', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Board name', exact: true }).fill('Phone name')
+  await page.getByRole('button', { name: 'Save name' }).click()
+  await page.getByLabel('Board options', { exact: true }).click()
+  await expect(page.locator('.board-options strong')).toHaveText('Phone name')
+})
