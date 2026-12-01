@@ -90,3 +90,27 @@ Desktop and phone screenshots were visually inspected and retained under ignored
 no new native build, device or live native interoperability result is claimed
 for this UI correction. The broader pending native/platform acceptance above
 is unchanged.
+
+## PR #35 reconciliation-test hook — 2026-12-01
+
+CI run `46741515893` failed on Linux, both macOS architectures and Android
+because the shared reconciliation scenario searched the transpiled session
+module for the exact line `const room = provider.room;`. Presence refactoring
+removed that unused local. The failure happened before missed-update injection,
+not while syncing a board. Other desktop scenarios passed on the inspected jobs.
+
+The scenario now appends a lifecycle wrapper only to its intercepted test module
+response. After the real session starts, it validates the provider/update-listener
+contract and temporarily detaches the existing application update listener for
+one mutation, then restores it in `finally`. It asserts that an actual local
+CRDT update occurred. No production global, test fault API, encryption bypass,
+source-line marker or skipped assertion was added.
+
+Local Linux validation reproduced the original marker failure. The corrected
+real JVM/libwebrtc ↔ Chromium scenario passed for both missed insertion and
+deletion. A temporary local mutation disabling native periodic reconciliation
+made the same test fail because the native peer never received the missed object.
+The exact native source was restored and rebuilt; reconciliation and encrypted
+presence then both passed. Workspace typechecks, 94 web tests, production build
+and whitespace checks also passed. Cross-platform CI on the pushed head must
+provide the Android/Apple results; these local checks do not claim those passes.
