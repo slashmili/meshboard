@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './server-fixtures'
 
 const INK = '#293b36'
 const DARK_INK = '#c4d6d1'

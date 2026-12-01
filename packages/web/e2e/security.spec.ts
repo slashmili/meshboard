@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './server-fixtures'
 
 declare global {
   interface Window { securityProbe: { frames: number[][]; mode: 'none' | 'tamper' | 'replay'; last: number[] | null; blocked: boolean } }

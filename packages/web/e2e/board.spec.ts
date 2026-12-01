@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './server-fixtures'
 
 const elements = (page: Page) => page.getByTestId('drawing-elements').locator(':scope > *')
 
@@ -105,10 +105,10 @@ test('escape cancels a draft, help works, and refresh discards drawing', async (
   await expect(elements(page)).toHaveCount(0)
 })
 
-test('mobile layout and real touch drawing/pinch gestures', async ({ browser }, testInfo) => {
+test('mobile layout and real touch drawing/pinch gestures', async ({ browser, baseURL }, testInfo) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
-  await page.goto('http://127.0.0.1:5173/')
+  await page.goto(baseURL!)
   await page.screenshot({ path: testInfo.outputPath('mobile.png') })
   await expect(page.getByRole('button', { name: 'Pen (P)', exact: true })).toBeVisible()
   const toolbar = await page.getByRole('toolbar').boundingBox()

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './server-fixtures'
 
 test('Participants makes name editing discoverable and supports keyboard save, cancel and focus return', async ({page}, info) => {
   await page.goto('/')

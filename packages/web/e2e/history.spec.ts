@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './server-fixtures'
 test('undo controls and keyboard restore a group move and remain reachable on phones', async ({ page }) => {
   await page.goto('/')
   const undo = page.getByRole('button', { name: 'Undo', exact: true })
