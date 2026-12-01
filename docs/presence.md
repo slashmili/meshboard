@@ -36,7 +36,7 @@ document, undo history, snapshots, recovery state, invite links or signaling.
 Cursor colors follow the local canvas appearance; names distinguish participants
 even if the color palette hashes collide.
 
-This increment includes web name editing (Help), a connected-participant list,
+This increment includes web name editing (Participants), a connected-participant list,
 live cursors, matching TypeScript/Kotlin fixtures, native awareness send/receive,
 and native controller participant state. Native drawing previews publish their
 last point as a cursor; rendering/editing participant names and general native
@@ -64,6 +64,29 @@ Local Linux validation used Node 22.23.4, pnpm 9.15.9 and JDK 21:
   establish TURN or physical-device acceptance.
 - `git diff --check` passed.
 
-Linear issue/comment and roadmap writes were attempted, but follow-up reads
-did not expose those changes. External write-back remains unverified; the
-local evidence and pending platform scope above are the reliable handoff.
+Initial Linear write-back reads were stale. A subsequent read on 2026-12-01
+confirmed the earlier issue comments, In Progress state and roadmap entry.
+
+## Participants control — 2026-12-01
+
+The connection-status pill now opens a dedicated Participants dialog beside
+Share. It contains the session-name editor and connected peers; the superseded
+controls have been removed from Help. On narrow phones the existing pill becomes
+a 44 × 44 icon button, retaining its live connection status as an accessible
+description. The header stays 61 px high. A 16 px mobile input avoids automatic
+form zoom in mobile browsers.
+
+Enter saves a validated name and reports success, Escape discards an unsaved
+draft, and closing returns keyboard focus to Participants. Opening the dialog
+cancels a canvas gesture and clears the local cursor. Editing still calls the
+same ephemeral session-name API; board names, authentication and persistence
+are unchanged.
+
+Local checks passed: workspace typechecks, 94 web unit tests, production build,
+desktop keyboard/validation/focus browser checks, 320 px touch header/dialog
+checks, and the existing encrypted two-browser rename/cursor/cleanup test.
+Desktop and phone screenshots were visually inspected and retained under ignored
+`build/participants-ui`. The JVM interop test selectors now use Participants;
+no new native build, device or live native interoperability result is claimed
+for this UI correction. The broader pending native/platform acceptance above
+is unchanged.

@@ -3,7 +3,7 @@ import { resolveConnector } from './connectors'
 import { importImage } from './images'
 import { marquee, selectionBounds } from './selection'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ImagePlus, Undo2, Redo2, ArrowDownLeft, ArrowUpRight, Circle, CircleHelp, Eraser, Hand, Minus, Monitor, Moon, Sun, MousePointer2, Type, StickyNote, Pencil, Plus, RotateCcw, Share2, Slash, Square, Trash2, X, type LucideIcon } from 'lucide-react'
+import { ImagePlus, Undo2, Redo2, ArrowDownLeft, ArrowUpRight, Circle, CircleHelp, Eraser, Hand, Minus, Monitor, Moon, Sun, MousePointer2, Type, StickyNote, Pencil, Plus, RotateCcw, Share2, Slash, Square, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import { Element } from './Element'
 import { MAX_ZOOM, MIN_ZOOM, hitsElement, type Point, type BoardElement, type Tool } from './board'
 import { textElement } from './textElements'
@@ -11,6 +11,7 @@ import { useBoard } from './useBoard'
 import { CrdtDocument } from './sync/CrdtDocument'
 import { useSession } from './sync/useSession'
 import { ShareDialog } from './ShareDialog'
+import { ParticipantsDialog } from './ParticipantsDialog'
 import { THEME_MODES, useTheme, type ThemeMode } from './useTheme'
 import { CANVAS, displayColor } from './appearance'
 
@@ -88,8 +89,7 @@ export function App() {
   const [imageError, setImageError] = useState('')
   const [imageBusy, setImageBusy] = useState(false)
   const [sharing, setSharing] = useState(false)
-  const [participantName, setParticipantName] = useState(session.displayName)
-  const [participantError, setParticipantError] = useState(false)
+  const [participantsOpen, setParticipantsOpen] = useState(false)
   const [inputCopyStatus, setInputCopyStatus] = useState('')
   const helpDialog = useRef<HTMLDialogElement>(null)
   const clearDialog = useRef<HTMLDialogElement>(null)
@@ -131,7 +131,9 @@ export function App() {
         <span className="header-divider" />
         <div className="board-title">Untitled board <span>A space for ideas</span></div>
         <div className="header-actions">
-          <span className="local-badge" role="status" data-testid="connection-status"><span className="status-dot" /> {connectionLabel}</span>
+          <button className="local-badge participants-button" aria-label="Participants" aria-describedby="participants-connection" aria-haspopup="dialog" aria-controls="participants-dialog" aria-expanded={participantsOpen} title={`Participants · ${connectionLabel}`} onClick={() => { board.cancelGesture(); session.cursor(null); setParticipantsOpen(true) }}>
+            <Users size={16} aria-hidden="true" /><span id="participants-connection" className="participant-connection" role="status" data-testid="connection-status">{connectionLabel}</span>
+          </button>
           <button className="primary-button share-button" aria-label="Share board" onClick={() => { session.share(); setSharing(true) }}><Share2 size={15} /><span>Share</span></button>
           <button className="quiet-button clear-button" aria-label="Clear board" disabled={document.getElements().length === 0} onClick={() => clearDialog.current?.showModal()}><Trash2 size={16} /><span>Clear board</span></button>
         </div>
@@ -257,14 +259,6 @@ export function App() {
         <span className="eyebrow">MAKE YOURSELF AT HOME</span>
         <h2 id="help-title">A few handy shortcuts</h2>
         <label className="theme-control">Appearance <select aria-label="Appearance" value={theme.mode} onChange={event => theme.setMode(event.target.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-        <label className="invite-label" htmlFor="participant-name">Your name for this session</label>
-        <form onSubmit={event => { event.preventDefault(); setParticipantError(!session.renameParticipant(participantName)) }}>
-          <input id="participant-name" maxLength={32} value={participantName} onChange={event => setParticipantName(event.target.value)} />
-          <button className="quiet-button" type="submit">Use name</button>
-        </form>
-        {participantError && <p role="alert">Enter a nonempty name of up to 32 characters.</p>}
-        <p>Names are session labels, not verified identities. Everyone with the invite has equal access.</p>
-        <ul aria-label="Connected participants">{session.peers.map(peer => <li key={peer.peerId}>{peer.name}</li>)}</ul>
         <div className="shortcuts">{TOOLS.map(item => <div key={item.id}><span>{item.label}</span><kbd>{item.key}</kbd></div>)}<div><span>Undo / redo</span><kbd>Ctrl/⌘ Z / Shift Z</kbd></div><div><span>Temporary pan</span><kbd>Space + drag</kbd></div><div><span>Square, circle, snapped line</span><kbd>Shift + drag</kbd></div></div>
         <p>Scroll to pan. Use Ctrl/⌘ + scroll to zoom, or pinch with two fingers on a touch screen. The eraser removes whole strokes and shapes.</p>
         <div className="local-notice"><strong>A board that lives in the moment</strong><p>Use Share to invite another browser. Strokes and erasing sync live. Refreshing a shared board restores it from a connected participant; once everyone leaves, it is gone. Invites authenticate peers and board traffic is end-to-end encrypted. Anyone with the link can read and edit the board.</p></div>
@@ -277,6 +271,7 @@ export function App() {
         <p>{session.room ? 'This removes the strokes and shapes you currently see for everyone on the board.' : 'This removes all your strokes and shapes.'} There’s no undo in this version.</p>
         <div className="dialog-actions"><button className="quiet-button" autoFocus onClick={() => clearDialog.current?.close()}><ArrowDownLeft size={16} /> Keep drawing</button><button className="danger-button" onClick={() => { board.clear(); clearDialog.current?.close() }}>Clear board</button></div>
       </dialog>
+      <ParticipantsDialog open={participantsOpen} displayName={session.displayName} peers={session.peers} dark={theme.dark} onRename={session.renameParticipant} onClose={() => setParticipantsOpen(false)} />
       <ShareDialog open={sharing} invite={session.invite} onClose={() => setSharing(false)} onLeave={() => { setSharing(false); leaveDialog.current?.showModal() }} />
       <dialog ref={leaveDialog} className="dialog" aria-labelledby="leave-title">
         <span className="eyebrow">UNTIL NEXT TIME</span><h2 id="leave-title">Leave this board?</h2>
