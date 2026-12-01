@@ -41,10 +41,13 @@ challenges, cipher state, awareness or CRDT history in the PDF.
 
 This increment implements the web flow. Chromium tests exercise real download,
 cancel, write failure, all element types, Unicode/pressure/image/connector
-rendering, multiple pages, bounds and in-progress abort. Representative two-page
+rendering and multiple pages through the production UI. Focused unit tests check
+pre-start/font-wait cancellation and external-image rejection. Representative two-page
 output is rendered with Poppler and visually reviewed. Unit tests cover content
 bounds, row-major page layout, connector resolution and portable filenames.
-TypeScript and production-bundle checks also run.
+TypeScript and production-bundle checks also run. Browser tests use public
+interactions and exported downloads, so they run against both development and
+the production preview used in CI; they do not import development-only source URLs.
 
 Native desktop, Android and iPad PDF rendering/save/share are pending. Firefox,
 WebKit/Safari, physical devices, CI and platform save dialogs remain separate

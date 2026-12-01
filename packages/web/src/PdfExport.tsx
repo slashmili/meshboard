@@ -25,6 +25,7 @@ export async function exportPdf(source: readonly BoardElement[], signal?: AbortS
   // Schema validation also prevents external image URLs before any image load.
   const { elements, pages } = pdfLayout(source.map(element => elementSchema.parse(element)))
   await document.fonts.ready
+  cancelled(signal)
   for (const element of elements) if (element.image) await loadImage(element.image, signal)
   const pdf = await PDFDocument.create()
   pdf.setCreator('Meshboard'); pdf.setProducer('Meshboard')

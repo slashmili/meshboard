@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
-import { readFile, writeFile } from 'node:fs/promises'
-import type { BoardElement } from '@meshboard/shared-protocol'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { drawPressure } from '../interop/pressure'
 
 const drawing = (page: import('@playwright/test').Page) => page.getByTestId('drawing-elements').locator(':scope > *')
 
@@ -41,43 +42,53 @@ test('downloads a board-only PDF; cancellation and write failures preserve drawi
 })
 
 test('exports all element types, embedded image, Unicode, pressure and multiple pages locally', async ({ page }, info) => {
-  const image = (await readFile(new URL('../../shared-protocol/fixtures/image.png', import.meta.url))).toString('base64')
-  const style = { color: '#293b36', width: 3 }
-  const elements: BoardElement[] = [
-    { ...style, id: 'heading', type: 'text', points: [{ x: 0, y: 0 }, { x: 500, y: 100 }], text: 'Meshboard PDF\nHello 世界 👋' },
-    { ...style, id: 'note', type: 'sticky', points: [{ x: 0, y: 140 }, { x: 288, y: 260 }], text: 'Plan → sketch → share\nPrivate and local' },
-    { ...style, id: 'rectangle', type: 'rectangle', points: [{ x: 350, y: 150 }, { x: 600, y: 270 }] },
-    { ...style, id: 'ellipse', type: 'ellipse', color: '#4878c8', points: [{ x: 700, y: 150 }, { x: 940, y: 270 }] },
-    { ...style, id: 'arrow', type: 'arrow', points: [{ x: 0, y: 0 }, { x: 0, y: 0 }], startAttachment: { id: 'rectangle', x: 1, y: 0.5 }, endAttachment: { id: 'ellipse', x: 0, y: 0.5 } },
-    { ...style, id: 'line', type: 'line', color: '#387c59', points: [{ x: 0, y: 340 }, { x: 940, y: 340 }] },
-    { ...style, id: 'pressure', type: 'pen', color: '#9563be', width: 16, points: [{ x: 20, y: 420, pressure: 0 }, { x: 150, y: 390, pressure: 0.3 }, { x: 300, y: 440, pressure: 1 }, { x: 500, y: 390, pressure: 0.7 }] },
-    { ...style, id: 'image', type: 'image', points: [{ x: 650, y: 390 }, { x: 900, y: 600 }], image: `data:image/png;base64,${image}` },
-    { ...style, id: 'page2', type: 'text', points: [{ x: 1120, y: 20 }, { x: 1408, y: 116 }], text: 'Second page\nNo drawing is cropped' },
-  ]
+  await page.addInitScript(() => { Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true }) })
   await page.goto('/#crdt=12345678-1234-4234-8234-123456789abc&key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
-  const result = await page.evaluate(async source => {
-    const modulePath = '/src/PdfExport.tsx'
-    const { exportPdf } = await import(modulePath)
-    const bytes = await exportPdf(source)
-    const controller = new AbortController(); controller.abort()
-    let cancelled = false
-    try { await exportPdf(source, controller.signal) } catch (error) { cancelled = error instanceof DOMException && error.name === 'AbortError' }
-    const during = new AbortController()
-    setTimeout(() => during.abort(), 0)
-    let cancelledDuring = false
-    try { await exportPdf(source, during.signal) } catch (error) { cancelledDuring = error instanceof DOMException && error.name === 'AbortError' }
-    let externalRejected = false
-    try { await exportPdf([{ ...source.find(element => element.type === 'image'), image: 'https://example.invalid/private-image.png' }]) } catch { externalRejected = true }
-    return { bytes: Array.from(bytes as Uint8Array), cancelled, cancelledDuring, externalRejected }
-  }, elements)
-  expect(result.cancelled).toBe(true)
-  expect(result.cancelledDuring).toBe(true)
-  expect(result.externalRejected).toBe(true)
-  const bytes = Uint8Array.from(result.bytes)
+  await expect(page.getByRole('img', { name: 'Drawing canvas' })).toBeVisible()
+  const drag = async (label: string, from: [number, number], to: [number, number]) => {
+    await page.getByRole('button', { name: label, exact: true }).click()
+    await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 4 }); await page.mouse.up()
+  }
+  const text = async (label: string, at: [number, number], value: string) => {
+    await page.getByRole('button', { name: label, exact: true }).click()
+    await page.mouse.click(...at)
+    await page.getByLabel('Text', { exact: true }).fill(value)
+    await page.getByRole('button', { name: 'Save text', exact: true }).click()
+  }
+  // Use only public interactions so this runs against both Vite dev and the
+  // production preview used in CI. Source modules do not exist in dist.
+  await page.getByLabel('Image file', { exact: true }).setInputFiles(fileURLToPath(new URL('../../shared-protocol/fixtures/image.png', import.meta.url)))
+  await expect(drawing(page)).toHaveCount(1)
+  const image = page.getByTestId('drawing-elements').locator('[data-element-type="image"]')
+  const box = (await image.boundingBox())!
+  await drag('Select (V)', [box.x + box.width / 2, box.y + box.height / 2], [950, 600])
+  await page.getByRole('button', { name: 'Pen (P)', exact: true }).click()
+  await drawPressure(page)
+  await text('Text (T)', [300, 180], 'Meshboard PDF\nHello 世界 👋')
+  await text('Sticky note (N)', [300, 400], 'Plan → sketch → share\nPrivate and local')
+  await drag('Rectangle (R)', [650, 200], [850, 300])
+  await drag('Ellipse (O)', [650, 400], [850, 500])
+  await drag('Arrow (A)', [750, 300], [750, 400])
+  await drag('Line (L)', [300, 550], [850, 550])
+  await expect(drawing(page)).toHaveCount(8)
+  await text('Text (T)', [1390, 180], 'Second page\nNo drawing is cropped')
+  await expect(drawing(page)).toHaveCount(9)
+  for (const type of ['text', 'sticky', 'arrow', 'image', 'pressure-pen']) {
+    await expect(page.getByTestId('drawing-elements').locator(`[data-element-type="${type}"]`)).toHaveCount(type === 'text' ? 2 : 1)
+  }
+  await expect(page.getByTestId('drawing-elements').locator(':scope > rect')).toHaveCount(1)
+  await expect(page.getByTestId('drawing-elements').locator(':scope > ellipse')).toHaveCount(1)
+  await expect(page.getByTestId('drawing-elements').locator(':scope > line')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Export PDF', exact: true }).click()
+  const downloaded = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save PDF', exact: true }).click()
+  const download = await downloaded
+  const path = info.outputPath('representative.pdf'); await download.saveAs(path)
+  const bytes = await readFile(path)
   const pdf = await PDFDocument.load(bytes)
   expect(pdf.getPageCount()).toBe(2)
   expect(pdf.getSubject()).toBeUndefined()
-  expect(Buffer.from(bytes).includes(Buffer.from('12345678-1234-4234-8234-123456789abc'))).toBe(false)
-  expect(Buffer.from(bytes).includes(Buffer.from('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'))).toBe(false)
-  await writeFile(info.outputPath('representative.pdf'), bytes)
+  expect(bytes.includes(Buffer.from('12345678-1234-4234-8234-123456789abc'))).toBe(false)
+  expect(bytes.includes(Buffer.from('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'))).toBe(false)
+  await expect(drawing(page)).toHaveCount(9)
 })
