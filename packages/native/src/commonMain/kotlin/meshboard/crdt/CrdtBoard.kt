@@ -4,6 +4,9 @@ import meshboard.BoardElement
 
 /** Shared CRDT document API for native platform bindings. */
 interface CrdtBoard {
+    fun metadata(): meshboard.BoardMetadata = meshboard.BoardMetadata()
+    fun rename(name: String) { error("This document does not support board names") }
+    fun initializeName(name: String) { error("This document does not support board names") }
     fun put(element: BoardElement)
     fun remove(id: String)
     fun removeAll(ids: List<String>) { ids.forEach(::remove) }

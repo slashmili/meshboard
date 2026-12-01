@@ -31,10 +31,13 @@ export function useSession(document: CrdtDocument) {
 
   useEffect(() => document.onError(setError), [document])
   useEffect(() => {
-    if (!room) return
     setStatus(INITIAL_STATUS)
     setDrafts({}); setPeers([])
+    if (!room) return
+    let current: YWebrtcSession | null = null
+    let disposed = false
     const onPreview = (id: string, element: BoardElement | null) => {
+      if (disposed) return
       setDrafts(previous => {
         const next = { ...previous }
         if (element) next[id] = element
@@ -42,13 +45,11 @@ export function useSession(document: CrdtDocument) {
         return next
       })
     }
-    let current: YWebrtcSession | null = null
-    let disposed = false
     const start = async () => {
       // Load the provider when sharing begins.
       const { YWebrtcSession } = await import('./YWebrtcSession')
       if (disposed) return
-      current = new YWebrtcSession(room, inviteInfo!.key, document, setStatus, onPreview, setPeers, nameRef.current)
+      current = new YWebrtcSession(room, inviteInfo!.key, document, status => { if (!disposed) setStatus(status) }, onPreview, peers => { if (!disposed) setPeers(peers) }, nameRef.current)
       session.current = current
       await current.start()
     }
@@ -75,13 +76,14 @@ export function useSession(document: CrdtDocument) {
     nameRef.current = parsed.data; setDisplayName(parsed.data); session.current?.name(parsed.data); return true
   }
   function share() {
-    if (room) return
+    if (inviteInfo) return inviteInfo
     const id = crypto.randomUUID(), key = newSessionKey()
     const url = new URL(location.href)
     url.hash = new URLSearchParams({ crdt: id, key }).toString()
     history.replaceState(null, '', url)
     setError(null)
     setInviteInfo({ room: id, key })
+    return { room: id, key }
   }
   function leave() {
     session.current?.dispose()
@@ -90,6 +92,13 @@ export function useSession(document: CrdtDocument) {
     location.replace(url)
   }
   const invite = room ? new URL(`/#${new URLSearchParams({ crdt: room, key: inviteInfo!.key })}`, location.origin).href : ''
-  return { room, invite, status, peers, cursor, displayName, renameParticipant, drafts: Object.values(drafts), preview, share, leave, error: error ?? status.error,
+  return { room, invite, inviteInfo, resume: (info: {room: string; key: string}) => {
+    session.current?.dispose(); session.current = null
+    setPeers([]); setDrafts({}); setStatus(INITIAL_STATUS)
+    const url = new URL(location.href)
+    url.hash = new URLSearchParams({ crdt: info.room, key: info.key }).toString()
+    history.replaceState(null, '', url)
+    setInviteInfo({ room: info.room, key: info.key }); setError(null); setRevision(value => value + 1)
+  }, status, peers, cursor, displayName, renameParticipant, drafts: Object.values(drafts), preview, share, leave, error: error ?? status.error,
     retry: () => { setError(null); setRevision(value => value + 1) }, dismissError: () => setError(null) }
 }

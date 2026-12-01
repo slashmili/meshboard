@@ -159,3 +159,37 @@ it('preserves measured finger pressure and missing samples through a CRDT snapsh
     ])
   } finally { a.ydoc.destroy(); restored.ydoc.destroy() }
 })
+
+it('syncs initialized names and interleaved undoable renames, preserving remote edits', () => {
+  const a = new CrdtDocument(), b = new CrdtDocument()
+  expect(a.getMetadata()).toEqual({})
+  expect(a.initializeName('Neon Kernel Riot')).toBe(true)
+  expect(a.canUndo).toBe(false)
+  sync(a, b); expect(b.getMetadata()).toEqual(a.getMetadata())
+  expect(b.canUndo).toBe(false)
+  a.rename('  New name  '); a.put(shape('a')); a.undo()
+  expect(a.getMetadata().name).toBe('New name')
+  a.undo(); expect(a.getMetadata().name).toBe('Neon Kernel Riot')
+  a.redo(); sync(a, b); expect(b.getMetadata().name).toBe('New name')
+  a.rename('Concurrent A'); b.rename('Concurrent B')
+  sync(a, b); sync(b, a)
+  expect(a.getMetadata()).toEqual(b.getMetadata())
+  const name = a.getMetadata().name
+  a.undo(); b.undo(); sync(a, b); sync(b, a)
+  expect(a.getMetadata()).toEqual(b.getMetadata())
+  expect(a.getMetadata().name).toBe(name)
+})
+it('rejects malformed metadata atomically, retaining existing names and elements', () => {
+  const doc = new CrdtDocument(); doc.initializeName('Safe name'); doc.put(shape('safe'))
+  for (const value of ['', 'x'.repeat(61), 'bad\nname', null, 12, new Y.Map()]) {
+    const remote = new Y.Doc(); Y.applyUpdate(remote, Y.encodeStateAsUpdate(doc.ydoc))
+    remote.getMap('metadata').set('name', value)
+    expect(() => doc.applyUpdate(Y.encodeStateAsUpdate(remote))).toThrow()
+    remote.destroy()
+    expect(doc.getMetadata().name).toBe('Safe name'); expect(doc.getElements()).toEqual([shape('safe')])
+  }
+  expect(() => doc.applyUpdate(malicious(d => d.getMap('metadata').set('unknown', 'no')))).toThrow()
+  expect(doc.rename('   ')).toBe(false)
+  expect(doc.initializeName('Replacement')).toBe(true)
+  expect(doc.getMetadata().name).toBe('Safe name')
+})

@@ -26,11 +26,12 @@ fn empty_vector() -> Vec<u8> {
 enum Operation {
     Put { id: String, element: Value },
     Remove { id: String },
+    Rename { name: String },
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let request: Request = serde_json::from_reader(io::stdin().lock())?;
-    let board = Board::new(request.client_id);
+    let mut board = Board::new(request.client_id);
     for update in request.updates {
         board.apply(&update)?;
     }
@@ -38,12 +39,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         match operation {
             Operation::Put { id, element } => board.put(&id, &element)?,
             Operation::Remove { id } => board.remove(&id),
+            Operation::Rename { name } => board.rename(&name)?,
         }
     }
     serde_json::to_writer(
         io::stdout().lock(),
         &json!({
             "elements": board.elements(),
+            "metadata": board.metadata()?,
             "stateVector": board.state_vector(),
             "update": board.update(&request.target_state_vector)?,
         }),

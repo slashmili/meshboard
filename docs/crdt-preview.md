@@ -64,3 +64,24 @@ These checks are **not a complete hostile-input security boundary**: CRDT binary
 decoder CPU/allocation behavior still needs fuzzing and isolation/resource-budget
 work. Authenticated members can still submit hostile CRDT data; encryption does
 not make authorized input inherently safe.
+
+## Board names (MES-23)
+
+The optional `metadata` Y.Map root holds only `name`, an atomic plain string.
+Names contain 1–60 UTF-16 code units, are trimmed, well-formed Unicode and contain
+no C0/C1 control characters. Render them as text, including literal markup.
+Missing metadata identifies legacy boards; display “Untitled board” without
+writing a replacement. Only creation initializes a generated cosmetic name, using
+`packages/shared-protocol/fixtures/board-names.json`; joiners never generate one.
+Renames use Yjs/yrs map conflict resolution and local inverse history. A remote
+write invalidates the affected local rename undo, preserving other participants'
+changes. Drawing actions and rename actions share chronological undo/redo.
+Metadata uses the same authenticated encrypted CRDT path as elements. Never add
+it to invitation fragments, discovery/signaling, diagnostics or analytics.
+
+Upgraded peers accept elements-only legacy documents and preserve optional names
+through full-state exchange. Pre-MES-23 application validators reject a metadata
+root. They cannot join a named board successfully: both applications must be
+upgraded for name-aware collaboration. No metadata stripping, plaintext fallback
+or destructive compatibility conversion is performed. This is a rollout boundary,
+not a claim of live interoperation with an old application binary.

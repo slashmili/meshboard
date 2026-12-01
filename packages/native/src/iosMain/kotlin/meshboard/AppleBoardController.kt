@@ -28,7 +28,7 @@ interface AppleNetworkEvents {
 /** Shared wire codec/document, with Apple WebRTC and URLSession owned by Swift. */
 class AppleBoardController(private val network: AppleNetwork, private val crdtFactory: () -> CrdtBoard = appleCrdtFactory()) : BoardController, AppleNetworkEvents {
     // Presence and connection reports reuse the decoded board until the document changes.
-    private var crdt: CrdtBoard = CachedCrdtBoard(crdtFactory())
+    private var crdt: CrdtBoard = CachedCrdtBoard(crdtFactory()).also { it.initializeName(generateBoardName()) }
     private val elements get() = crdt.elements()
     private fun resetDocument() { crdt.close(); crdt = CachedCrdtBoard(crdtFactory()) }
     private val mutable = MutableStateFlow(BoardState())
@@ -44,11 +44,12 @@ class AppleBoardController(private val network: AppleNetwork, private val crdtFa
     private var origin = ""
     private var room = ""
     private var sessionKey = ""
-    init { network.listen(this) }
+    init { mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME); network.listen(this) }
+    override fun rename(name: String) = attempt { local { rename(name) } }
     override fun newId() = NSUUID().UUIDString.lowercase()
     private fun report(error: String? = mutable.value.error) {
         val history = crdt.history()
-        mutable.value = mutable.value.copy(canUndo = history.first, canRedo = history.second, elements = elements, previews = previews.values.toList(),
+        mutable.value = mutable.value.copy(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME, canUndo = history.first, canRedo = history.second, elements = elements, previews = previews.values.toList(),
         participants = awareness.participants().filter { it.peerId in yReceivers },
         connected = yReceivers.size, relayed = relayed.size, error = error)
     }
@@ -110,7 +111,7 @@ class AppleBoardController(private val network: AppleNetwork, private val crdtFa
     private fun begin(base: String, id: String, keep: Boolean) {
         disconnect(); if (!keep) resetDocument()
         origin = base; room = id
-        mutable.value = BoardState(elements = elements, canUndo = crdt.history().first, canRedo = crdt.history().second, invite = "$base/#crdt=$id&key=$sessionKey")
+        mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME, elements = elements, canUndo = crdt.history().first, canRedo = crdt.history().second, invite = "$base/#crdt=$id&key=$sessionKey")
         network.start(base, id, sessionKey)
         awareness = YAwareness(); awareness.local(network.peerId(), null)
         awarenessJob = scope.launch {
@@ -125,7 +126,7 @@ class AppleBoardController(private val network: AppleNetwork, private val crdtFa
     }
     // Re-request missing state even when an authenticated channel stays open.
     internal fun reconcile() { broadcastY(YWire.sync(0, crdt.stateVector())) }
-    override fun leave() { disconnect(); room = ""; sessionKey = ""; resetDocument(); mutable.value = BoardState() }
+    override fun leave() { disconnect(); room = ""; sessionKey = ""; resetDocument(); crdt.initializeName(generateBoardName()); mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME) }
     private fun disconnect() {
         previewJob?.cancel(); previewJob = null; pending = null
         awarenessJob?.cancel(); awarenessJob = null

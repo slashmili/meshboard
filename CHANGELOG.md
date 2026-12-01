@@ -2,6 +2,11 @@
 
 ## Unreleased — Phase 4
 
+### Web local recovery increment (MES-5)
+- Added: explicit “Remember this board on this device”, off by default, with saved-board resume and deletion. Browser-local records contain the original invitation and full CRDT state, including deletions, without transport keys, counters or certificates. Resume starts a fresh encrypted connection.
+- Added: bounded validation, atomic record replacement and failure handling that leaves the active board intact. Deleting a saved copy disables its autosave; drawing continues in memory.
+- Tested locally: repository typechecks/build, 95 web unit tests, 40 shared-protocol tests, 15 signaling tests and three Chromium recovery/reconnect tests. Native recovery implementation, cross-platform recovery, Apple/Android/Windows and physical-device checks remain pending. Cross-tab writes merge the latest complete checkpoint but do not provide a cross-tab transaction lock.
+
 ### System, Light and Dark appearance (MES-14)
 - Changed: Dark mode now includes the drawing canvas, replacing the light-paper rule. The canvas, grid, selection and arrow handles use dark colors, and dark ink is lightened for display only by a shared, deterministic contrast mapping. Stored element colors, history and sync are unchanged, so light and dark collaborators see the same board.
 - Added: native appearance choices persist across restarts (desktop Java Preferences, Android SharedPreferences, iOS NSUserDefaults). System remains the default.

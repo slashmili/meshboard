@@ -143,6 +143,27 @@ if (androidEnabled) extensions.configure<com.android.build.gradle.LibraryExtensi
     }
 }
 
+// Generate all native word lists from the same curated fixture imported by web.
+val prepareBoardNames by tasks.registering {
+    val fixture = rootProject.file("../shared-protocol/fixtures/board-names.json")
+    val output = layout.buildDirectory.dir("generated/boardNames")
+    inputs.file(fixture); outputs.dir(output)
+    doLast {
+        val lists = Regex("\"(adjectives|techNouns|collectives)\"\\s*:\\s*\\[([^]]*)]").findAll(fixture.readText()).associate { match ->
+            val words = Regex("\"([A-Za-z]+)\"").findAll(match.groupValues[2]).map { it.groupValues[1] }.toList()
+            require(words.size >= 16 && words.distinct().size == words.size)
+            match.groupValues[1] to words
+        }
+        require(lists.size == 3)
+        val target = output.get().file("meshboard/BoardNameWords.kt").asFile
+        target.parentFile.mkdirs()
+        target.writeText("package meshboard\n\ninternal object BoardNameWords {\n" + lists.entries.joinToString("\n") { (name, words) ->
+            "    val $name = listOf(" + words.joinToString(", ") { "\"$it\"" } + ")"
+        } + "\n}\n")
+    }
+}
+kotlin.sourceSets.named("commonMain") { kotlin.srcDir(prepareBoardNames) }
+
 // Keep the supplied PNG in icons/ as the single source for native UI resources.
 val prepareBranding by tasks.registering(Sync::class) {
     from(rootProject.file("../../icons/meshboard-icon-1024.png")) {
@@ -188,7 +209,7 @@ tasks.withType<Test>().configureEach {
 
 if (crdtIosEnabled) {
     tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
-        // The ordinary iOS tests run afterwards; preserve binding reports separately.
+        // Keep Kotlin simulator reports separate from the standalone compatibility harness.
         reports.junitXml.outputLocation.set(layout.buildDirectory.dir("test-results/crdt-ios/$name"))
         reports.html.outputLocation.set(layout.buildDirectory.dir("reports/tests/crdt-ios/$name"))
     }
