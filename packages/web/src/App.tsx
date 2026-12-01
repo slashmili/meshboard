@@ -2,7 +2,7 @@ import { resolveConnector } from './connectors'
 import { importImage } from './images'
 import { marquee, selectionBounds } from './selection'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ImagePlus, Undo2, Redo2, ArrowDownLeft, ArrowUpRight, Circle, CircleHelp, Eraser, Hand, Minus, Monitor, Moon, Sun, MousePointer2, Type, StickyNote, Pencil, Plus, RotateCcw, Share2, Slash, Square, Trash2, X, type LucideIcon } from 'lucide-react'
+import { FileDown, ImagePlus, Undo2, Redo2, ArrowDownLeft, ArrowUpRight, Circle, CircleHelp, Eraser, Hand, Minus, Monitor, Moon, Sun, MousePointer2, Type, StickyNote, Pencil, Plus, RotateCcw, Share2, Slash, Square, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Element } from './Element'
 import { MAX_ZOOM, MIN_ZOOM, hitsElement, type Point, type BoardElement, type Tool } from './board'
 import { textElement } from './textElements'
@@ -13,6 +13,9 @@ import { ShareDialog } from './ShareDialog'
 import { RecoveryDialog } from './RecoveryDialog'
 import { THEME_MODES, useTheme, type ThemeMode } from './useTheme'
 import { CANVAS, displayColor } from './appearance'
+import { choosePdfFile, savePdf } from './savePdf'
+import { pdfFilename } from './pdfLayout'
+import { DEFAULT_BOARD_NAME } from '@meshboard/shared-protocol'
 
 const TOOLS: { id: Tool; label: string; key: string; icon: LucideIcon }[] = [
   { id: 'select', label: 'Select', key: 'V', icon: MousePointer2 },
@@ -99,6 +102,26 @@ export function App() {
   const helpDialog = useRef<HTMLDialogElement>(null)
   const clearDialog = useRef<HTMLDialogElement>(null)
   const leaveDialog = useRef<HTMLDialogElement>(null)
+  const pdfDialog = useRef<HTMLDialogElement>(null)
+  const pdfAbort = useRef<AbortController | null>(null)
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [pdfError, setPdfError] = useState('')
+  useEffect(() => () => pdfAbort.current?.abort(), [])
+  async function downloadPdf() {
+    const abort = new AbortController(); pdfAbort.current = abort
+    const elements = document.getElements()
+    const filename = pdfFilename(document.getMetadata().name ?? DEFAULT_BOARD_NAME)
+    setPdfBusy(true); setPdfError('')
+    try {
+      const handle = await choosePdfFile(filename)
+      const { exportPdf } = await import('./PdfExport')
+      const bytes = await exportPdf(elements, abort.signal)
+      await savePdf(bytes, filename, handle, abort.signal)
+      pdfDialog.current?.close()
+    } catch (error) {
+      if (!abort.signal.aborted && !(error instanceof DOMException && error.name === 'AbortError')) setPdfError(error instanceof Error ? error.message : 'Could not export this board. Try again.')
+    } finally { setPdfBusy(false); if (pdfAbort.current === abort) pdfAbort.current = null }
+  }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -225,6 +248,7 @@ export function App() {
             <button aria-label="Reset view" title="Reset view to 100% and original position" onClick={board.resetView}><RotateCcw size={15} /></button>
           </div>
           <div className="zoom-panel" role="group" aria-label="Edit history">
+            <button aria-label="Export PDF" title="Export board as PDF" disabled={imageBusy} onClick={() => { board.cancelGesture(); setPdfError(''); pdfDialog.current?.showModal() }}><FileDown size={17} /></button>
             <button aria-label="Insert image" title="Insert PNG or JPEG" disabled={imageBusy} onClick={() => imageInput.current?.click()}><ImagePlus size={17} /></button>
             <button className="quiet-button history-button" aria-label="Undo" title="Undo (Ctrl/⌘ Z)" disabled={!document.canUndo} onClick={() => { board.cancelGesture(); document.undo() }}><Undo2 size={17} /></button>
             <button className="quiet-button history-button" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)" disabled={!document.canRedo} onClick={() => { board.cancelGesture(); document.redo() }}><Redo2 size={17} /></button>
@@ -241,6 +265,14 @@ export function App() {
         <span className="checkpoint-label" data-testid="connection-route">{session.status.connected ? session.status.relay ? 'VIA RELAY' : 'DIRECT CONNECTION' : 'DRAW TOGETHER'} <span>/</span> 02</span>
       </footer>
 
+      <dialog ref={pdfDialog} className="dialog" aria-labelledby="pdf-title" onCancel={() => pdfAbort.current?.abort()}>
+        <h2 id="pdf-title">Export board as PDF</h2>
+        <p>Save the current board on white paper. A4 landscape pages keep text at its original size; larger boards continue across pages from left to right, then top to bottom.</p>
+        <p>Includes committed drawings only. Text is a high-resolution image. Nothing is uploaded.</p>
+        {pdfError && <p role="alert">{pdfError}</p>}
+        {pdfBusy && <p role="status">Preparing PDF…</p>}
+        <div className="dialog-actions"><button className="quiet-button" onClick={() => { pdfAbort.current?.abort(); pdfDialog.current?.close() }}>Cancel</button><button className="primary-button" disabled={pdfBusy} onClick={() => { void downloadPdf() }}>Save PDF</button></div>
+      </dialog>
       {/* A delayed close event from the previous edit must not clear a newly opened editor. */}
       <dialog ref={textDialog} className="dialog" aria-labelledby="text-editor-title" onClose={event => { if (!event.currentTarget.open) setTextEdit(null) }}>
         <h2 id="text-editor-title">{textEdit?.element.type === 'sticky' ? 'Sticky note' : 'Text box'}</h2>
