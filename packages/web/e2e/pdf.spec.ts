@@ -76,6 +76,9 @@ test('exports all element types, embedded image, Unicode, pressure and multiple 
   for (const type of ['text', 'sticky', 'arrow', 'image', 'pressure-pen']) {
     await expect(page.getByTestId('drawing-elements').locator(`[data-element-type="${type}"]`)).toHaveCount(type === 'text' ? 2 : 1)
   }
+  for (const textbox of await page.getByTestId('drawing-elements').locator('[data-element-type="text"], [data-element-type="sticky"]').all()) {
+    await expect(textbox.locator('tspan')).toHaveCount(2)
+  }
   await expect(page.getByTestId('drawing-elements').locator(':scope > rect')).toHaveCount(1)
   await expect(page.getByTestId('drawing-elements').locator(':scope > ellipse')).toHaveCount(1)
   await expect(page.getByTestId('drawing-elements').locator(':scope > line')).toHaveCount(1)
