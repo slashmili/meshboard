@@ -3,8 +3,29 @@ import { PDFDocument } from 'pdf-lib'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { drawPressure } from '../interop/pressure'
+import * as Y from 'yjs'
 
 const drawing = (page: import('@playwright/test').Page) => page.getByTestId('drawing-elements').locator(':scope > *')
+
+test('uses the resumed board metadata for the PDF filename', async ({ page }) => {
+  const document = new Y.Doc()
+  document.getMap('metadata').set('name', 'Neon Kernel Riot')
+  document.getMap('elements').set('remembered', { id: 'remembered', type: 'pen', color: '#293b36', width: 3, points: [{ x: 100, y: 100 }, { x: 200, y: 200 }] })
+  const record = { version: 1, room: '12345678-1234-4234-8234-123456789abc', key: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', state: Buffer.from(Y.encodeStateAsUpdate(document)).toString('base64'), savedAt: 0 }
+  document.destroy()
+  await page.addInitScript(() => { Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true }) })
+  await page.goto('/')
+  await expect(page.getByRole('img', { name: 'Drawing canvas' })).toBeVisible()
+  await page.evaluate(record => localStorage.setItem('meshboard.recovery.v1.' + record.room, JSON.stringify(record)), record)
+  await page.getByRole('button', { name: 'Saved boards', exact: true }).click()
+  await page.getByRole('button', { name: 'Resume', exact: true }).click()
+  await expect(drawing(page)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Export PDF', exact: true }).click()
+  const downloaded = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save PDF', exact: true }).click()
+  expect((await downloaded).suggestedFilename()).toBe('Neon-Kernel-Riot.pdf')
+  await expect(drawing(page)).toHaveCount(1)
+})
 
 test('downloads a board-only PDF; cancellation and write failures preserve drawings', async ({ page }, info) => {
   await page.addInitScript(() => { Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true }) })

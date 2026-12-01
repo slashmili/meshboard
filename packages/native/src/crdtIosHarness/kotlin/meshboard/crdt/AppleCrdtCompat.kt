@@ -15,16 +15,18 @@ fun main() {
         request["updates"]?.jsonArray?.forEach { board.apply(it.bytes()) }
         request["operations"]?.jsonArray?.forEach { raw ->
             val operation = raw.jsonObject
-            val id = operation.getValue("id").jsonPrimitive.content
+            val id = operation["id"]?.jsonPrimitive?.content ?: ""
             when (operation.getValue("type").jsonPrimitive.content) {
                 "put" -> board.put(Wire.element(operation.getValue("element")).also { require(it.id == id) })
                 "remove" -> board.remove(id)
+                "rename" -> board.rename(operation.getValue("name").jsonPrimitive.content)
                 else -> error("Unknown operation")
             }
         }
         val target = request["targetStateVector"]?.bytes() ?: byteArrayOf(0)
         println(buildJsonObject {
             put("elements", JsonObject(board.elements().associate { it.id to Wire.elementJson(it) }))
+            put("metadata", buildJsonObject { board.metadata().name?.let { put("name", it) } })
             put("stateVector", board.stateVector().json())
             put("update", board.update(target).json())
         })

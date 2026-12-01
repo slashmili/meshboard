@@ -16,6 +16,8 @@ class CachedCrdtBoard(private val board: CrdtBoard) : CrdtBoard by board {
         try { change() } finally { elements = null; history = null }
     }
 
+    override fun rename(name: String) = changing { board.rename(name) }
+    override fun initializeName(name: String) = changing { board.initializeName(name) }
     override fun put(element: BoardElement) = changing { board.put(element) }
     override fun remove(id: String) = changing { board.remove(id) }
     override fun removeAll(ids: List<String>) = changing { board.removeAll(ids) }

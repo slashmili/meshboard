@@ -1,5 +1,5 @@
 import type { BoardElement } from '@meshboard/shared-protocol'
-export type Change = { id: string; before?: BoardElement; after?: BoardElement }
+export type Change = { id: string; before?: BoardElement; after?: BoardElement; metadata?: false } | { id: 'metadata:name'; before?: string; after?: string; metadata: true }
 export type Direction = 'undo' | 'redo'
 const equal = (a?: BoardElement, b?: BoardElement) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -25,6 +25,12 @@ export class LocalHistory {
     const a = new Map(before.map(e => [e.id,e])), b = new Map(after.map(e => [e.id,e]))
     const action = [...new Set([...a.keys(),...b.keys()])].filter(id => !equal(a.get(id),b.get(id))).map(id => ({ id, before:a.get(id), after:b.get(id) }))
     if (!action.length) return
+    this.push(action)
+  }
+  recordName(before?: string, after?: string) {
+    if (before !== after) this.push([{ id: 'metadata:name', metadata: true, before, after }])
+  }
+  private push(action: Change[]) {
     this.redo = []; this.undo.push(action)
     while (this.undo.length > 100 || this.undoBytes() > 8 * 1024 * 1024) this.undo.shift()
   }
@@ -34,8 +40,8 @@ export class LocalHistory {
       return remaining.length === action.length ? action : remaining
     }).filter(action => action.length)
   }
-  applicable(direction: Direction, elements: BoardElement[]) {
+  applicable(direction: Direction, elements: BoardElement[], name?: string) {
     const current = new Map(elements.map(e => [e.id,e]))
-    return (this[direction].at(-1) ?? []).filter(c => equal(current.get(c.id), direction === 'undo' ? c.after : c.before))
+    return (this[direction].at(-1) ?? []).filter(c => c.metadata ? name === (direction === 'undo' ? c.after : c.before) : equal(current.get(c.id), direction === 'undo' ? c.after : c.before))
   }
 }

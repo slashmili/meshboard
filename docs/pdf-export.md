@@ -51,8 +51,8 @@ the production preview used in CI; they do not import development-only source UR
 
 Native desktop, Android and iPad PDF rendering/save/share are pending. Firefox,
 WebKit/Safari, physical devices, CI and platform save dialogs remain separate
-acceptance checks. MES-23 board-name filenames will be integrated after its
-metadata change lands; this isolated branch currently uses `Untitled-board.pdf`.
+acceptance checks. Filenames use the shared board-name metadata when present,
+including after resuming a remembered board. Unnamed boards use `Untitled-board.pdf`.
 The issue remains In Progress, with actual results recorded in Linear.
 
 The browser implementation uses pinned [pdf-lib](https://pdf-lib.js.org/docs/api/classes/pdfdocument)
