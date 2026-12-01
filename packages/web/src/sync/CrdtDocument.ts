@@ -128,4 +128,5 @@ export class CrdtDocument implements SessionDocument {
     }
   }
   clear() { this.remove(this.visible.map(e => e.id)) }
+  dispose() { this.listeners.clear(); this.errors.clear(); this.history = new LocalHistory(); this.visible = []; this.ydoc.destroy() }
 }

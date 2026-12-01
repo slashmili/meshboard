@@ -72,6 +72,24 @@ On Linux, the browser also needs its normal system libraries. A compatible
 existing Chromium can be selected with `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
 
+## Web local recovery
+
+Recovery is off by default. Use **Saved boards** to explicitly remember the active
+board in this browser on this device. This creates an invitation if needed and
+retains the invitation secret plus full CRDT history in browser storage. Anyone
+with access to that browser profile can resume it. Storage quota or access errors
+leave the active board and the previous complete checkpoint intact.
+
+Open **Saved boards** and choose **Resume** after restarting. Opening an invitation
+alone does not silently load a saved copy. Resume uses a new transport session and
+fresh authentication/encryption state. **Delete saved copy** stops autosave for
+that board without clearing the active drawing or affecting other participants.
+Recovery records are separate from portable exports/imports. Imports always start
+a fresh session. Browser storage may be cleared or evicted, so recovery is not an
+exported backup. Multiple tabs merge the latest checkpoint before each atomic
+write; simultaneous writes are not protected by a cross-tab transaction lock.
+Native recovery is not implemented by this web increment.
+
 ## Platform guides
 
 Use the [desktop](../packages/native/README.md), [Android](../packages/native/androidApp/README.md) or [iOS](../packages/native/iosApp/README.md) guide for native setup and controls.

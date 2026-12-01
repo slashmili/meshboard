@@ -134,7 +134,7 @@ kbd { font-family: inherit; color: #8a967c; padding: 2px 5px; border: 1px solid 
   .local-badge { font-size: 10px; padding: 6px 8px; }
   .header .local-badge { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
   .share-button { padding: 8px; }
-  .share-button span { display: none; }
+  .share-button span, .recovery-button span { display: none; }
   .connection-error { top: 126px; }
   .header-actions { gap: 5px; }
   .tool-panel { top: 16px; left: 50%; transform: translateX(-50%); flex-direction: row; padding: 5px; gap: 3px; border-radius: 12px; }
@@ -217,3 +217,11 @@ kbd { font-family: inherit; color: #8a967c; padding: 2px 5px; border: 1px solid 
 .board-options strong { display: block; overflow-wrap: anywhere; margin-bottom: 8px; }
 .board-options button { width: 100%; padding: 8px; }
 [data-theme='dark'] .board-options > div { background: #24352d; }
+.recovery-entry { padding: 12px 0; border-bottom: 1px solid currentColor; }
+
+.board-options .compact-board-action { display: none; }
+@media (max-width: 800px) {
+  .header-actions > .recovery-button, .header-actions > .clear-button { display: none; }
+  .board-options .compact-board-action { display: block; }
+  .board-options > div { position: fixed; top: 55px; right: 14px; width: min(280px, calc(100vw - 28px)); }
+}
