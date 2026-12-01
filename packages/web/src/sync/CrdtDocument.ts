@@ -1,7 +1,7 @@
 import { LocalHistory, type Direction } from './LocalHistory'
 import { translated } from '../selection'
 import * as Y from 'yjs'
-import { elementSchema, MAX_ELEMENTS, type BoardElement } from '@meshboard/shared-protocol'
+import { trimBoardName, boardMetadataSchema, boardNameSchema, type BoardMetadata, elementSchema, MAX_ELEMENTS, type BoardElement } from '@meshboard/shared-protocol'
 import type { SessionDocument } from './SessionDocument'
 
 const LIMIT = 2 * 1024 * 1024
@@ -20,15 +20,38 @@ export class CrdtDocument implements SessionDocument {
     this.doc.getMap('elements').observe(event => {
       if (!this.localMutation) this.history.invalidate(event.keysChanged)
     })
+    this.doc.getMap('metadata').observe(event => {
+      if (!this.localMutation && event.keysChanged.has('name')) this.history.invalidate(new Set(['metadata:name']))
+    })
     this.doc.on('update', () => this.notify())
   }
   private notify() { this.visible = this.readElements(this.doc); for (const fn of this.listeners) fn() }
+  getMetadata = (): BoardMetadata => this.readMetadata(this.doc)
+  private readMetadata(candidate: Y.Doc): BoardMetadata {
+    const map = candidate.getMap('metadata')
+    if (map.size > 1 || [...map.values()].some(v => v instanceof Y.AbstractType)) throw new Error('Invalid board metadata.')
+    return boardMetadataSchema.parse(map.toJSON())
+  }
+  rename(name: string) {
+    const parsed = boardNameSchema.safeParse(trimBoardName(name))
+    if (!parsed.success) return false
+    const before = this.getMetadata().name
+    if (before === parsed.data) return true
+    if (!this.local(doc => doc.getMap('metadata').set('name', parsed.data), false)) return false
+    this.history.recordName(before, parsed.data); this.notify(); return true
+  }
+  initializeName(name: string) {
+    if (this.getMetadata().name !== undefined) return true
+    const parsed = boardNameSchema.safeParse(name)
+    return parsed.success && this.local(doc => doc.getMap('metadata').set('name', parsed.data), false)
+  }
   getElements = () => this.visible
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn) } }
   onError = (fn: (message: string) => void) => { this.errors.add(fn); return () => { this.errors.delete(fn) } }
 
   private readElements(candidate: Y.Doc) {
-    if ([...candidate.share.keys()].some(key => key !== 'elements')) throw new Error('Unknown CRDT root.')
+    if ([...candidate.share.keys()].some(key => key !== 'elements' && key !== 'metadata')) throw new Error('Unknown CRDT root.')
+    this.readMetadata(candidate)
     const map = candidate.getMap('elements')
     if (map.size > MAX_ELEMENTS) throw new Error('Too many board elements.')
     const elements = [...map.entries()].map(([id, value]) => {
@@ -88,12 +111,14 @@ export class CrdtDocument implements SessionDocument {
   redo() { this.applyHistory('redo') }
   private applyHistory(direction: Direction) {
     while (this.history[direction].length) {
-      const action = this.history.applicable(direction, this.readElements(this.doc))
+      const action = this.history.applicable(direction, this.readElements(this.doc), this.getMetadata().name)
       if (action.length && !this.local(doc => doc.transact(() => {
         const map = doc.getMap('elements')
         for (const c of action) {
           const value = direction === 'undo' ? c.before : c.after
-          if (value) map.set(c.id, value); else map.delete(c.id)
+          const target = c.metadata ? doc.getMap('metadata') : map
+          const key = c.metadata ? 'name' : c.id
+          if (value !== undefined) target.set(key, value); else target.delete(key)
         }
       }), false)) return
       this.history[direction].pop()

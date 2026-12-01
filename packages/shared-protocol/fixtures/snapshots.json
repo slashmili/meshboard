@@ -1,0 +1,1226 @@
+{
+  "valid": [
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "Neon Kernel Riot",
+      "elements": [
+        {
+          "id": "pen-1",
+          "type": "pen",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": -12.5,
+              "y": 0,
+              "pressure": 0.15
+            },
+            {
+              "x": 80,
+              "y": 100.25,
+              "pressure": 0.95
+            }
+          ]
+        },
+        {
+          "id": "rect-1",
+          "type": "rectangle",
+          "color": "#ABCDEF",
+          "width": 32,
+          "points": [
+            {
+              "x": 100,
+              "y": 200
+            },
+            {
+              "x": -100,
+              "y": -200
+            }
+          ]
+        },
+        {
+          "id": "ellipse-1",
+          "type": "ellipse",
+          "color": "#387c59",
+          "width": 1,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "id": "line-1",
+          "type": "line",
+          "color": "#4878c8",
+          "width": 2,
+          "points": [
+            {
+              "x": -10000000,
+              "y": 0
+            },
+            {
+              "x": 10000000,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "arrow",
+          "type": "arrow",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 100,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "image-png",
+          "type": "image",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 400,
+              "y": 200
+            },
+            {
+              "x": 440,
+              "y": 230
+            }
+          ],
+          "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAeAQMAAABkE86eAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURdweKMIdZqsAAAAHdElNRQfqCwgWKxJUDdhZAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTExLTA4VDIyOjQzOjE4KzAwOjAwmmLvvQAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMS0wOFQyMjo0MzoxOCswMDowMOs/VwEAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTEtMDhUMjI6NDM6MTgrMDA6MDC8KnbeAAAADElEQVQI12NgGHoAAAC0AAFecZC/AAAAAElFTkSuQmCC"
+        },
+        {
+          "id": "text-fixture",
+          "type": "text",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "Hello <script> & team\n\u4e16\u754c \ud83d\udc4b"
+        },
+        {
+          "id": "note-fixture",
+          "type": "sticky",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "A note"
+        }
+      ]
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "Neon Kernel Riot",
+      "elements": []
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "Neon\u00a0Kernel",
+      "elements": []
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "Neon\ufeffKernel",
+      "elements": []
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "<Neon> \ud83c\udf08",
+      "elements": []
+    }
+  ],
+  "invalid": [
+    {
+      "format": "meshboard",
+      "version": 2,
+      "name": "Neon Kernel Riot",
+      "elements": [
+        {
+          "id": "pen-1",
+          "type": "pen",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": -12.5,
+              "y": 0
+            },
+            {
+              "x": 80,
+              "y": 100.25
+            }
+          ]
+        },
+        {
+          "id": "rect-1",
+          "type": "rectangle",
+          "color": "#ABCDEF",
+          "width": 32,
+          "points": [
+            {
+              "x": 100,
+              "y": 200
+            },
+            {
+              "x": -100,
+              "y": -200
+            }
+          ]
+        },
+        {
+          "id": "ellipse-1",
+          "type": "ellipse",
+          "color": "#387c59",
+          "width": 1,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "id": "line-1",
+          "type": "line",
+          "color": "#4878c8",
+          "width": 2,
+          "points": [
+            {
+              "x": -10000000,
+              "y": 0
+            },
+            {
+              "x": 10000000,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "arrow",
+          "type": "arrow",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 100,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "image-png",
+          "type": "image",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 400,
+              "y": 200
+            },
+            {
+              "x": 440,
+              "y": 230
+            }
+          ],
+          "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAeAQMAAABkE86eAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURdweKMIdZqsAAAAHdElNRQfqCwgWKxJUDdhZAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTExLTA4VDIyOjQzOjE4KzAwOjAwmmLvvQAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMS0wOFQyMjo0MzoxOCswMDowMOs/VwEAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTEtMDhUMjI6NDM6MTgrMDA6MDC8KnbeAAAADElEQVQI12NgGHoAAAC0AAFecZC/AAAAAElFTkSuQmCC"
+        },
+        {
+          "id": "text-fixture",
+          "type": "text",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "Hello <script> & team\n\u4e16\u754c \ud83d\udc4b"
+        },
+        {
+          "id": "note-fixture",
+          "type": "sticky",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "A note"
+        }
+      ]
+    },
+    {
+      "format": "meshboard",
+      "version": "1",
+      "name": "Neon Kernel Riot",
+      "elements": [
+        {
+          "id": "pen-1",
+          "type": "pen",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": -12.5,
+              "y": 0
+            },
+            {
+              "x": 80,
+              "y": 100.25
+            }
+          ]
+        },
+        {
+          "id": "rect-1",
+          "type": "rectangle",
+          "color": "#ABCDEF",
+          "width": 32,
+          "points": [
+            {
+              "x": 100,
+              "y": 200
+            },
+            {
+              "x": -100,
+              "y": -200
+            }
+          ]
+        },
+        {
+          "id": "ellipse-1",
+          "type": "ellipse",
+          "color": "#387c59",
+          "width": 1,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "id": "line-1",
+          "type": "line",
+          "color": "#4878c8",
+          "width": 2,
+          "points": [
+            {
+              "x": -10000000,
+              "y": 0
+            },
+            {
+              "x": 10000000,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "arrow",
+          "type": "arrow",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 100,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "image-png",
+          "type": "image",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 400,
+              "y": 200
+            },
+            {
+              "x": 440,
+              "y": 230
+            }
+          ],
+          "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAeAQMAAABkE86eAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURdweKMIdZqsAAAAHdElNRQfqCwgWKxJUDdhZAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTExLTA4VDIyOjQzOjE4KzAwOjAwmmLvvQAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMS0wOFQyMjo0MzoxOCswMDowMOs/VwEAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTEtMDhUMjI6NDM6MTgrMDA6MDC8KnbeAAAADElEQVQI12NgGHoAAAC0AAFecZC/AAAAAElFTkSuQmCC"
+        },
+        {
+          "id": "text-fixture",
+          "type": "text",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "Hello <script> & team\n\u4e16\u754c \ud83d\udc4b"
+        },
+        {
+          "id": "note-fixture",
+          "type": "sticky",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "A note"
+        }
+      ]
+    },
+    {
+      "format": "other",
+      "version": 1,
+      "name": "Neon Kernel Riot",
+      "elements": [
+        {
+          "id": "pen-1",
+          "type": "pen",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": -12.5,
+              "y": 0
+            },
+            {
+              "x": 80,
+              "y": 100.25
+            }
+          ]
+        },
+        {
+          "id": "rect-1",
+          "type": "rectangle",
+          "color": "#ABCDEF",
+          "width": 32,
+          "points": [
+            {
+              "x": 100,
+              "y": 200
+            },
+            {
+              "x": -100,
+              "y": -200
+            }
+          ]
+        },
+        {
+          "id": "ellipse-1",
+          "type": "ellipse",
+          "color": "#387c59",
+          "width": 1,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "id": "line-1",
+          "type": "line",
+          "color": "#4878c8",
+          "width": 2,
+          "points": [
+            {
+              "x": -10000000,
+              "y": 0
+            },
+            {
+              "x": 10000000,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "arrow",
+          "type": "arrow",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 100,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "image-png",
+          "type": "image",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 400,
+              "y": 200
+            },
+            {
+              "x": 440,
+              "y": 230
+            }
+          ],
+          "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAeAQMAAABkE86eAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURdweKMIdZqsAAAAHdElNRQfqCwgWKxJUDdhZAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTExLTA4VDIyOjQzOjE4KzAwOjAwmmLvvQAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMS0wOFQyMjo0MzoxOCswMDowMOs/VwEAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTEtMDhUMjI6NDM6MTgrMDA6MDC8KnbeAAAADElEQVQI12NgGHoAAAC0AAFecZC/AAAAAElFTkSuQmCC"
+        },
+        {
+          "id": "text-fixture",
+          "type": "text",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "Hello <script> & team\n\u4e16\u754c \ud83d\udc4b"
+        },
+        {
+          "id": "note-fixture",
+          "type": "sticky",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "A note"
+        }
+      ]
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "",
+      "elements": [
+        {
+          "id": "pen-1",
+          "type": "pen",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": -12.5,
+              "y": 0
+            },
+            {
+              "x": 80,
+              "y": 100.25
+            }
+          ]
+        },
+        {
+          "id": "rect-1",
+          "type": "rectangle",
+          "color": "#ABCDEF",
+          "width": 32,
+          "points": [
+            {
+              "x": 100,
+              "y": 200
+            },
+            {
+              "x": -100,
+              "y": -200
+            }
+          ]
+        },
+        {
+          "id": "ellipse-1",
+          "type": "ellipse",
+          "color": "#387c59",
+          "width": 1,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "id": "line-1",
+          "type": "line",
+          "color": "#4878c8",
+          "width": 2,
+          "points": [
+            {
+              "x": -10000000,
+              "y": 0
+            },
+            {
+              "x": 10000000,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "arrow",
+          "type": "arrow",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 100,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "image-png",
+          "type": "image",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 400,
+              "y": 200
+            },
+            {
+              "x": 440,
+              "y": 230
+            }
+          ],
+          "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAeAQMAAABkE86eAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURdweKMIdZqsAAAAHdElNRQfqCwgWKxJUDdhZAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTExLTA4VDIyOjQzOjE4KzAwOjAwmmLvvQAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMS0wOFQyMjo0MzoxOCswMDowMOs/VwEAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTEtMDhUMjI6NDM6MTgrMDA6MDC8KnbeAAAADElEQVQI12NgGHoAAAC0AAFecZC/AAAAAElFTkSuQmCC"
+        },
+        {
+          "id": "text-fixture",
+          "type": "text",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "Hello <script> & team\n\u4e16\u754c \ud83d\udc4b"
+        },
+        {
+          "id": "note-fixture",
+          "type": "sticky",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "A note"
+        }
+      ]
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": " x ",
+      "elements": [
+        {
+          "id": "pen-1",
+          "type": "pen",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": -12.5,
+              "y": 0
+            },
+            {
+              "x": 80,
+              "y": 100.25
+            }
+          ]
+        },
+        {
+          "id": "rect-1",
+          "type": "rectangle",
+          "color": "#ABCDEF",
+          "width": 32,
+          "points": [
+            {
+              "x": 100,
+              "y": 200
+            },
+            {
+              "x": -100,
+              "y": -200
+            }
+          ]
+        },
+        {
+          "id": "ellipse-1",
+          "type": "ellipse",
+          "color": "#387c59",
+          "width": 1,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "id": "line-1",
+          "type": "line",
+          "color": "#4878c8",
+          "width": 2,
+          "points": [
+            {
+              "x": -10000000,
+              "y": 0
+            },
+            {
+              "x": 10000000,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "arrow",
+          "type": "arrow",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 100,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "image-png",
+          "type": "image",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 400,
+              "y": 200
+            },
+            {
+              "x": 440,
+              "y": 230
+            }
+          ],
+          "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAeAQMAAABkE86eAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURdweKMIdZqsAAAAHdElNRQfqCwgWKxJUDdhZAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTExLTA4VDIyOjQzOjE4KzAwOjAwmmLvvQAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMS0wOFQyMjo0MzoxOCswMDowMOs/VwEAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTEtMDhUMjI6NDM6MTgrMDA6MDC8KnbeAAAADElEQVQI12NgGHoAAAC0AAFecZC/AAAAAElFTkSuQmCC"
+        },
+        {
+          "id": "text-fixture",
+          "type": "text",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "Hello <script> & team\n\u4e16\u754c \ud83d\udc4b"
+        },
+        {
+          "id": "note-fixture",
+          "type": "sticky",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "A note"
+        }
+      ]
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "x\u0085y",
+      "elements": [
+        {
+          "id": "pen-1",
+          "type": "pen",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": -12.5,
+              "y": 0
+            },
+            {
+              "x": 80,
+              "y": 100.25
+            }
+          ]
+        },
+        {
+          "id": "rect-1",
+          "type": "rectangle",
+          "color": "#ABCDEF",
+          "width": 32,
+          "points": [
+            {
+              "x": 100,
+              "y": 200
+            },
+            {
+              "x": -100,
+              "y": -200
+            }
+          ]
+        },
+        {
+          "id": "ellipse-1",
+          "type": "ellipse",
+          "color": "#387c59",
+          "width": 1,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "id": "line-1",
+          "type": "line",
+          "color": "#4878c8",
+          "width": 2,
+          "points": [
+            {
+              "x": -10000000,
+              "y": 0
+            },
+            {
+              "x": 10000000,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "arrow",
+          "type": "arrow",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 100,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "image-png",
+          "type": "image",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 400,
+              "y": 200
+            },
+            {
+              "x": 440,
+              "y": 230
+            }
+          ],
+          "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAeAQMAAABkE86eAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURdweKMIdZqsAAAAHdElNRQfqCwgWKxJUDdhZAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTExLTA4VDIyOjQzOjE4KzAwOjAwmmLvvQAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMS0wOFQyMjo0MzoxOCswMDowMOs/VwEAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTEtMDhUMjI6NDM6MTgrMDA6MDC8KnbeAAAADElEQVQI12NgGHoAAAC0AAFecZC/AAAAAElFTkSuQmCC"
+        },
+        {
+          "id": "text-fixture",
+          "type": "text",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "Hello <script> & team\n\u4e16\u754c \ud83d\udc4b"
+        },
+        {
+          "id": "note-fixture",
+          "type": "sticky",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "A note"
+        }
+      ]
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "Neon Kernel Riot",
+      "elements": [
+        {
+          "id": "pen-1",
+          "type": "pen",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": -12.5,
+              "y": 0
+            },
+            {
+              "x": 80,
+              "y": 100.25
+            }
+          ]
+        },
+        {
+          "id": "rect-1",
+          "type": "rectangle",
+          "color": "#ABCDEF",
+          "width": 32,
+          "points": [
+            {
+              "x": 100,
+              "y": 200
+            },
+            {
+              "x": -100,
+              "y": -200
+            }
+          ]
+        },
+        {
+          "id": "ellipse-1",
+          "type": "ellipse",
+          "color": "#387c59",
+          "width": 1,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "id": "line-1",
+          "type": "line",
+          "color": "#4878c8",
+          "width": 2,
+          "points": [
+            {
+              "x": -10000000,
+              "y": 0
+            },
+            {
+              "x": 10000000,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "arrow",
+          "type": "arrow",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 100,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "image-png",
+          "type": "image",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 400,
+              "y": 200
+            },
+            {
+              "x": 440,
+              "y": 230
+            }
+          ],
+          "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAeAQMAAABkE86eAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURdweKMIdZqsAAAAHdElNRQfqCwgWKxJUDdhZAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTExLTA4VDIyOjQzOjE4KzAwOjAwmmLvvQAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMS0wOFQyMjo0MzoxOCswMDowMOs/VwEAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTEtMDhUMjI6NDM6MTgrMDA6MDC8KnbeAAAADElEQVQI12NgGHoAAAC0AAFecZC/AAAAAElFTkSuQmCC"
+        },
+        {
+          "id": "text-fixture",
+          "type": "text",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "Hello <script> & team\n\u4e16\u754c \ud83d\udc4b"
+        },
+        {
+          "id": "note-fixture",
+          "type": "sticky",
+          "color": "#293b36",
+          "width": 1,
+          "points": [
+            {
+              "x": 10,
+              "y": 20
+            },
+            {
+              "x": 298,
+              "y": 116
+            }
+          ],
+          "text": "A note"
+        }
+      ],
+      "invite": "secret"
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "Neon Kernel Riot",
+      "elements": [
+        {
+          "id": "pen-1",
+          "type": "pen",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": -12.5,
+              "y": 0
+            },
+            {
+              "x": 80,
+              "y": 100.25
+            }
+          ]
+        },
+        {
+          "id": "pen-1",
+          "type": "pen",
+          "color": "#293b36",
+          "width": 3,
+          "points": [
+            {
+              "x": -12.5,
+              "y": 0
+            },
+            {
+              "x": 80,
+              "y": 100.25
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "Neon Kernel Riot",
+      "elements": [
+        {
+          "id": "bad"
+        }
+      ]
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "\ufeffNeon",
+      "elements": []
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "Neon\ufeff",
+      "elements": []
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "\u0085Neon",
+      "elements": []
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "Neon\u0085",
+      "elements": []
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "\u00a0Neon",
+      "elements": []
+    },
+    {
+      "format": "meshboard",
+      "version": 1,
+      "name": "Neon\u00a0",
+      "elements": []
+    }
+  ],
+  "invalidJson": [
+    "{\"format\": \"meshboard\", \"version\": 1, \"name\": \"\\ud800\", \"elements\": []}",
+    "{\"format\": \"meshboard\", \"version\": 1, \"name\": \"\\udfff\", \"elements\": []}"
+  ]
+}

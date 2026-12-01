@@ -36,6 +36,7 @@ pub use error::BoardError;
 pub struct Board {
     doc: Doc,
     elements: MapRef,
+    metadata: MapRef,
     history: History,
 }
 
@@ -45,7 +46,7 @@ impl Board {
         kind: ChangeKind,
         change: impl FnOnce(&Board) -> Result<(), BoardError>,
     ) -> Result<(), BoardError> {
-        let before = self.try_elements()?;
+        let before = self.history_state()?;
         let candidate = Board::new(self.doc.client_id().get());
         candidate.apply(&self.update(&[0])?)?;
         let changed = std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashSet::new()));
@@ -56,9 +57,18 @@ impl Board {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .extend(event.keys(txn).keys().map(|id| id.to_string()));
         });
+        let captured = changed.clone();
+        let _metadata_subscription = candidate.metadata.observe(move |txn, event| {
+            if event.keys(txn).contains_key("name") {
+                captured
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .insert("metadata:name".into());
+            }
+        });
         change(&candidate)?;
         candidate.validate()?;
-        let after = candidate.try_elements()?;
+        let after = candidate.history_state()?;
         let mut history = std::mem::take(&mut self.history);
         match kind {
             ChangeKind::Local => history.record(&before, &after),
@@ -193,7 +203,7 @@ impl Board {
             let Some(action) = source.last() else {
                 return Ok(());
             };
-            let current = self.try_elements()?;
+            let current = self.history_state()?;
             let action: Vec<_> = action
                 .iter()
                 .filter(|c| {
@@ -212,7 +222,19 @@ impl Board {
                             Direction::Undo => &change.before,
                             Direction::Redo => &change.after,
                         };
-                        if let Some(value) = value {
+                        if change.id == "metadata:name" {
+                            if let Some(value) = value {
+                                candidate.metadata.insert(
+                                    &mut candidate.doc.transact_mut(),
+                                    "name",
+                                    value.as_str().ok_or("Invalid board name")?,
+                                );
+                            } else {
+                                candidate
+                                    .metadata
+                                    .remove(&mut candidate.doc.transact_mut(), "name");
+                            }
+                        } else if let Some(value) = value {
                             candidate.put(&change.id, value)?;
                         } else {
                             candidate.remove(&change.id);
@@ -260,7 +282,11 @@ impl Board {
             end_attachment: Option<Value>,
         }
         let txn = self.doc.transact();
-        if txn.root_refs().any(|(name, _)| name != "elements") || self.elements.len(&txn) > 2000 {
+        if txn
+            .root_refs()
+            .any(|(name, _)| name != "elements" && name != "metadata")
+            || self.elements.len(&txn) > 2000
+        {
             return Err("Invalid CRDT roots or element count".into());
         }
         if self
@@ -269,6 +295,12 @@ impl Board {
             .any(|(_, value)| !matches!(value, yrs::Out::Any(_)))
         {
             return Err("Expected atomic board elements".into());
+        }
+        if self.metadata.len(&txn) > 1 || self.metadata.iter(&txn).any(|(key, value)| {
+            key != "name"
+                || !matches!(value, yrs::Out::Any(Any::String(ref name)) if valid_board_name(name))
+        }) {
+            return Err("Invalid board metadata".into());
         }
         drop(txn);
         let json = self.try_elements()?;
@@ -382,9 +414,11 @@ impl Board {
     pub fn random() -> Self {
         let doc = Doc::new();
         let elements = doc.get_or_insert_map("elements");
+        let metadata = doc.get_or_insert_map("metadata");
         Self {
             doc,
             elements,
+            metadata,
             history: History::default(),
         }
     }
@@ -395,11 +429,72 @@ impl Board {
     pub fn new(client_id: u64) -> Self {
         let doc = Doc::with_client_id(client_id);
         let elements = doc.get_or_insert_map("elements");
+        let metadata = doc.get_or_insert_map("metadata");
         Self {
             doc,
             elements,
+            metadata,
             history: History::default(),
         }
+    }
+
+    /// Returns cosmetic metadata; legacy documents have no name.
+    ///
+    /// # Errors
+    /// Returns an error if unchecked state is not representable as JSON.
+    pub fn metadata(&self) -> Result<Value, BoardError> {
+        let mut json = String::new();
+        self.metadata
+            .to_json(&self.doc.transact())
+            .to_json(&mut json);
+        Ok(serde_json::from_str(&json)?)
+    }
+
+    fn history_state(&self) -> Result<Value, BoardError> {
+        let mut state = self.try_elements()?;
+        if let Some(name) = self.metadata()?.get("name") {
+            state
+                .as_object_mut()
+                .ok_or("Invalid elements")?
+                .insert("metadata:name".into(), name.clone());
+        }
+        Ok(state)
+    }
+
+    /// Renames the board as one undoable local change.
+    ///
+    /// # Errors
+    /// Rejects names outside the shared plain-text limits.
+    pub fn rename(&mut self, name: &str) -> Result<(), BoardError> {
+        let name = trim_board_name(name);
+        if !valid_board_name(name) {
+            return Err("Invalid board name".into());
+        }
+        self.staged(ChangeKind::Local, |candidate| {
+            candidate
+                .metadata
+                .insert(&mut candidate.doc.transact_mut(), "name", name);
+            Ok(())
+        })
+    }
+
+    /// Sets an initial imported/generated name without creating undo history.
+    ///
+    /// # Errors
+    /// Rejects invalid names or document limits. Existing names are preserved.
+    pub fn initialize_name(&mut self, name: &str) -> Result<(), BoardError> {
+        if self.metadata()?.get("name").is_some() {
+            return Ok(());
+        }
+        if !valid_board_name(name) {
+            return Err("Invalid board name".into());
+        }
+        self.staged(ChangeKind::History, |candidate| {
+            candidate
+                .metadata
+                .insert(&mut candidate.doc.transact_mut(), "name", name);
+            Ok(())
+        })
     }
 
     /// Applies a binary update without board-schema validation.
@@ -471,6 +566,16 @@ impl Board {
     }
 }
 
+fn trim_board_name(name: &str) -> &str {
+    name.trim_matches(|c| matches!(c as u32, 9..=13 | 0x20 | 0x85 | 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff))
+}
+
+fn valid_board_name(name: &str) -> bool {
+    (1..=60).contains(&name.encode_utf16().count())
+        && trim_board_name(name) == name
+        && !name.chars().any(|c| matches!(c as u32, 0..=31 | 127..=159))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -479,6 +584,55 @@ mod tests {
     fn stroke(id: &str, x: i32) -> Value {
         json!({"id":id,"type":"pen","color":"#293b36","width":3,"points":[{"x":x,"y":0}]})
     }
+    #[test]
+    fn metadata_fixtures_are_strict_and_renames_converge_with_local_history() {
+        let fixtures: Value = serde_json::from_str(include_str!(
+            "../../shared-protocol/fixtures/board-metadata.json"
+        ))
+        .unwrap();
+        for item in fixtures["valid"].as_array().unwrap() {
+            let mut board = Board::new(1);
+            if let Some(name) = item.get("name") {
+                board.initialize_name(name.as_str().unwrap()).unwrap();
+            }
+            board.validate().unwrap();
+            assert!(!board.can_undo());
+        }
+        for item in fixtures["invalid"].as_array().unwrap() {
+            let remote = Board::new(2);
+            for (key, value) in item.as_object().unwrap() {
+                remote.metadata.insert(
+                    &mut remote.doc.transact_mut(),
+                    key.as_str(),
+                    Any::from_json(&value.to_string()).unwrap(),
+                );
+            }
+            let mut board = Board::new(1);
+            board.initialize_name("Safe name").unwrap();
+            assert!(board
+                .validated_apply(&remote.update(&[0]).unwrap())
+                .is_err());
+            assert_eq!(board.metadata().unwrap()["name"], "Safe name");
+        }
+        let mut a = Board::new(1);
+        let mut b = Board::new(2);
+        a.initialize_name("Neon Kernel Riot").unwrap();
+        b.validated_apply(&a.update(&[0]).unwrap()).unwrap();
+        a.rename("  Local name  ").unwrap();
+        a.validated_put("a", &stroke("a", 0)).unwrap();
+        a.undo().unwrap();
+        assert_eq!(a.metadata().unwrap()["name"], "Local name");
+        a.undo().unwrap();
+        assert_eq!(a.metadata().unwrap()["name"], "Neon Kernel Riot");
+        a.redo().unwrap();
+        b.validated_apply(&a.update(&[0]).unwrap()).unwrap();
+        a.rename("Concurrent A").unwrap();
+        b.rename("Concurrent B").unwrap();
+        a.validated_apply(&b.update(&[0]).unwrap()).unwrap();
+        b.validated_apply(&a.update(&[0]).unwrap()).unwrap();
+        assert_eq!(a.metadata().unwrap(), b.metadata().unwrap());
+    }
+
     #[test]
     fn history_preserves_remote_objects_and_invalidates_identical_remote_writes() {
         let mut a = Board::new(1);
