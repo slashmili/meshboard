@@ -2,6 +2,11 @@
 
 ## Unreleased — Phase 4
 
+### Web PDF export (MES-3)
+- Added: local PDF save/download with fixed-scale A4 landscape pagination, light-paper rendering of all committed element types, bounded output, cancellation and write-error handling.
+- Tested: layout/unit checks, Chromium download/cancel/error and multi-page representative exports; Poppler rendering visually verified Unicode, pressure, connectors and embedded images.
+- Pending: native PDF rendering/save/share and additional browser/platform acceptance. Web PDF filenames use the shared board-name metadata when present. See [PDF export](docs/pdf-export.md).
+
 ### Web local recovery increment (MES-5)
 - Added: explicit “Remember this board on this device”, off by default, with saved-board resume and deletion. Browser-local records contain the original invitation and full CRDT state, including deletions, without transport keys, counters or certificates. Resume starts a fresh encrypted connection.
 - Added: bounded validation, atomic record replacement and failure handling that leaves the active board intact. Deleting a saved copy disables its autosave; drawing continues in memory.

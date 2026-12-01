@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './server-fixtures'
 
 test('input diagnostics are opt-in and distinguish committed strokes from cancellation', async ({ page }) => {
   await page.goto('/')

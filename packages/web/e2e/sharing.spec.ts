@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type Browser, type BrowserContext, type Page } from './server-fixtures'
 
 const elements = (page: Page) => page.getByTestId('drawing-elements').locator(':scope > *')
 

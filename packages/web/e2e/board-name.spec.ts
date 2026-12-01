@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './server-fixtures'
 
 test('creates a cosmetic name and supports rename, cancel and undo', async ({ page }) => {
   await page.goto('/')

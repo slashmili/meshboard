@@ -43,6 +43,9 @@ and serves connection settings at `/api/rtc-config`. Both the app and local TURN
 relay bind to loopback. Keep both terminals open. Ctrl+C stops each service;
 `podman stop meshboard-turn-dev` also stops the development relay.
 
+The web canvas footer offers [PDF export](pdf-export.md), with local save/download
+and readable A4 pagination. Native PDF save/share is still pending.
+
 The default invite works **on this computer only**. Try two tabs, separate browser
 windows, or different browsers on the same computer. A phone cannot open your
 computer's `127.0.0.1` address, even via QR code. Other devices need a reachable
@@ -71,6 +74,15 @@ To install the test browser: `pnpm --filter @meshboard/web exec playwright insta
 On Linux, the browser also needs its normal system libraries. A compatible
 existing Chromium can be selected with `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
+
+Browser specs import `test` from `e2e/server-fixtures.ts`. Each scenario owns a
+fresh loopback Vite server and signaling/credential budget on an assigned port;
+tests do not reuse a running development server. Manually created browser
+contexts must use the fixture's `baseURL` or an absolute invite from that server,
+not a hardcoded port. After `pnpm build`, run
+`MESHBOARD_TEST_BUILD=1 pnpm test:e2e` to exercise fresh production previews.
+Keep `pnpm turn` running for actual relay-only checks. Scenario isolation keeps
+the production credential limit unchanged instead of raising it for tests.
 
 ## Web local recovery
 

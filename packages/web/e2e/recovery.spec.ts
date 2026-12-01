@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './server-fixtures'
 
 const objects = (page: Page) => page.getByTestId('drawing-elements').locator(':scope > *')
 async function draw(page: Page, x = 350) {
