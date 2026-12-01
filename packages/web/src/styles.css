@@ -225,3 +225,7 @@ kbd { font-family: inherit; color: #8a967c; padding: 2px 5px; border: 1px solid 
   .board-options .compact-board-action { display: block; }
   .board-options > div { position: fixed; top: 55px; right: 14px; width: min(280px, calc(100vw - 28px)); }
 }
+
+@media (max-width: 360px) {
+  .header .brand > span { display: none; }
+}

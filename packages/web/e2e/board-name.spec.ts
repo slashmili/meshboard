@@ -61,9 +61,15 @@ test('remembers the name and edits the recovered document after resume', async (
 })
 
 
-test('keeps board actions within a 320 pixel phone header', async ({ page }) => {
+for (const font of ['default', 'monospace'] as const) test(`keeps board actions within a 320 pixel phone header (${font} font)`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 720 })
   await page.goto('/')
+  await expect(page.getByTestId('brand-logo')).toBeVisible()
+  // System fonts differ across desktop/CI/browser hosts. Exercise wider metrics
+  // as well as the actual platform stack after any pending font work settles.
+  if (font === 'monospace') await page.addStyleTag({ content: ':root { font-family: monospace; }' })
+  await page.evaluate(() => window.document.fonts.ready)
+  await expect(page.getByTestId('connection-status')).toBeVisible()
   expect(await page.evaluate(() => window.document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   for (const control of [page.getByLabel('Board options', { exact: true }), page.getByRole('button', { name: 'Share board', exact: true })]) {
     await expect(control).toBeVisible()
@@ -72,6 +78,7 @@ test('keeps board actions within a 320 pixel phone header', async ({ page }) => 
     expect(bounds!.x).toBeGreaterThanOrEqual(0)
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320)
   }
+  await page.screenshot({ path: testInfo.outputPath('phone-header-320.png') })
   await page.getByLabel('Board options', { exact: true }).click()
   await expect(page.getByRole('button', { name: 'Rename board', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Clear board', exact: true })).toBeDisabled()
