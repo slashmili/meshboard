@@ -10,6 +10,7 @@ import { useBoard } from './useBoard'
 import { CrdtDocument } from './sync/CrdtDocument'
 import { useSession } from './sync/useSession'
 import { ShareDialog } from './ShareDialog'
+import { RecoveryDialog } from './RecoveryDialog'
 import { THEME_MODES, useTheme, type ThemeMode } from './useTheme'
 import { CANVAS, displayColor } from './appearance'
 
@@ -60,8 +61,14 @@ export function App() {
   const [tool, setTool] = useState<Tool>('pen')
   const [color, setColor] = useState(COLORS[0].value)
   const [width, setWidth] = useState(3)
-  const [document] = useState(() => new CrdtDocument())
+  const [document, setDocument] = useState(() => new CrdtDocument())
   const session = useSession(document)
+  const previousDocument = useRef(document)
+  useEffect(() => {
+    const previous = previousDocument.current
+    previousDocument.current = document
+    if (previous !== document) previous.dispose()
+  }, [document])
   const [textEdit, setTextEdit] = useState<{ element: BoardElement; existing: boolean } | null>(null)
   const [textValue, setTextValue] = useState('')
   const [textError, setTextError] = useState('')
@@ -87,6 +94,7 @@ export function App() {
   const [imageError, setImageError] = useState('')
   const [imageBusy, setImageBusy] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [recovering, setRecovering] = useState(false)
   const [inputCopyStatus, setInputCopyStatus] = useState('')
   const helpDialog = useRef<HTMLDialogElement>(null)
   const clearDialog = useRef<HTMLDialogElement>(null)
@@ -129,6 +137,7 @@ export function App() {
         <div className="board-title">Untitled board <span>A space for ideas</span></div>
         <div className="header-actions">
           <span className="local-badge" role="status" data-testid="connection-status"><span className="status-dot" /> {connectionLabel}</span>
+          <button className="quiet-button recovery-button" aria-label="Saved boards" disabled={imageBusy} onClick={() => { board.cancelGesture(); setRecovering(true) }}><RotateCcw size={16} /><span>Saved boards</span></button>
           <button className="primary-button share-button" aria-label="Share board" onClick={() => { session.share(); setSharing(true) }}><Share2 size={15} /><span>Share</span></button>
           <button className="quiet-button clear-button" aria-label="Clear board" disabled={document.getElements().length === 0} onClick={() => clearDialog.current?.showModal()}><Trash2 size={16} /><span>Clear board</span></button>
         </div>
@@ -257,10 +266,14 @@ export function App() {
         <p>{session.room ? 'This removes the strokes and shapes you currently see for everyone on the board.' : 'This removes all your strokes and shapes.'} There’s no undo in this version.</p>
         <div className="dialog-actions"><button className="quiet-button" autoFocus onClick={() => clearDialog.current?.close()}><ArrowDownLeft size={16} /> Keep drawing</button><button className="danger-button" onClick={() => { board.clear(); clearDialog.current?.close() }}>Clear board</button></div>
       </dialog>
+      <RecoveryDialog open={recovering} onClose={() => setRecovering(false)} document={document} session={session} onResume={(next, info) => {
+        board.resetView(); textDialog.current?.close(); setTextEdit(null); setTextValue(''); setTextError(''); setImageError('')
+        setDocument(next); session.resume({room: info.room, key: info.key}); setRecovering(false)
+      }} />
       <ShareDialog open={sharing} invite={session.invite} onClose={() => setSharing(false)} onLeave={() => { setSharing(false); leaveDialog.current?.showModal() }} />
       <dialog ref={leaveDialog} className="dialog" aria-labelledby="leave-title">
         <span className="eyebrow">UNTIL NEXT TIME</span><h2 id="leave-title">Leave this board?</h2>
-        <p>Your copy will be discarded. Other connected participants can keep drawing. If you’re the last one, the board is gone.</p>
+        <p>Unsaved changes are discarded. A remembered board remains on this device until you delete its saved copy. Other participants can keep drawing.</p>
         <div className="dialog-actions"><button className="quiet-button" autoFocus onClick={() => leaveDialog.current?.close()}>Stay here</button><button className="danger-button" onClick={session.leave}>Leave board</button></div>
       </dialog>
     </main>
