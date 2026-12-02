@@ -57,6 +57,8 @@ size; mobile and larger-board performance need validation before wider use.
 Awareness is bounded to 64 client identities per session and 64 KiB JSON
 per client. Very long sessions with repeated browser reloads need a new board
 once that identity budget is exhausted; this remains a session limitation.
+Optional session names and cursors use this same encrypted awareness channel;
+see [presence fields, budgets and pending platform work](presence.md).
 
 These checks are **not a complete hostile-input security boundary**: CRDT binary
 decoder CPU/allocation behavior still needs fuzzing and isolation/resource-budget

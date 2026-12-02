@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { BoardElement } from '@meshboard/shared-protocol'
+import { presenceNameSchema, type Cursor, type PeerPresence, type BoardElement } from '@meshboard/shared-protocol'
 import { INITIAL_STATUS } from './SessionStatus'
 import { CrdtDocument } from './CrdtDocument'
 import { decodeSessionKey, newSessionKey } from './FrameCipher'
@@ -22,16 +22,22 @@ export function useSession(document: CrdtDocument) {
   const room = inviteInfo?.room ?? null
   const [revision, setRevision] = useState(0)
   const [status, setStatus] = useState(INITIAL_STATUS)
+  const [peers, setPeers] = useState<PeerPresence[]>([])
+  const [displayName, setDisplayName] = useState(() => `Guest ${crypto.randomUUID().slice(0, 4).toUpperCase()}`)
+  const nameRef = useRef(displayName)
   const [drafts, setDrafts] = useState<Record<string, BoardElement>>({})
   const [error, setError] = useState<string | null>(() => location.hash && !readInvite() ? 'This invite belongs to another protocol or is invalid. Create a new board and share its invite.' : null)
   const session = useRef<YWebrtcSession | null>(null)
 
   useEffect(() => document.onError(setError), [document])
   useEffect(() => {
-    if (!room) return
     setStatus(INITIAL_STATUS)
-    setDrafts({})
+    setDrafts({}); setPeers([])
+    if (!room) return
+    let current: YWebrtcSession | null = null
+    let disposed = false
     const onPreview = (id: string, element: BoardElement | null) => {
+      if (disposed) return
       setDrafts(previous => {
         const next = { ...previous }
         if (element) next[id] = element
@@ -39,13 +45,11 @@ export function useSession(document: CrdtDocument) {
         return next
       })
     }
-    let current: YWebrtcSession | null = null
-    let disposed = false
     const start = async () => {
       // Load the provider when sharing begins.
       const { YWebrtcSession } = await import('./YWebrtcSession')
       if (disposed) return
-      current = new YWebrtcSession(room, inviteInfo!.key, document, setStatus, onPreview)
+      current = new YWebrtcSession(room, inviteInfo!.key, document, status => { if (!disposed) setStatus(status) }, onPreview, peers => { if (!disposed) setPeers(peers) }, nameRef.current)
       session.current = current
       await current.start()
     }
@@ -65,6 +69,12 @@ export function useSession(document: CrdtDocument) {
   }, [inviteInfo])
 
   const preview = useCallback((element: BoardElement | null) => session.current?.preview(element), [])
+  const cursor = useCallback((cursor: Cursor | null) => session.current?.cursor(cursor), [])
+  function renameParticipant(name: string) {
+    const parsed = presenceNameSchema.safeParse(name.trim())
+    if (!parsed.success) return false
+    nameRef.current = parsed.data; setDisplayName(parsed.data); session.current?.name(parsed.data); return true
+  }
   function share() {
     if (inviteInfo) return inviteInfo
     const id = crypto.randomUUID(), key = newSessionKey()
@@ -83,11 +93,12 @@ export function useSession(document: CrdtDocument) {
   }
   const invite = room ? new URL(`/#${new URLSearchParams({ crdt: room, key: inviteInfo!.key })}`, location.origin).href : ''
   return { room, invite, inviteInfo, resume: (info: {room: string; key: string}) => {
-    session.current?.dispose()
+    session.current?.dispose(); session.current = null
+    setPeers([]); setDrafts({}); setStatus(INITIAL_STATUS)
     const url = new URL(location.href)
     url.hash = new URLSearchParams({ crdt: info.room, key: info.key }).toString()
     history.replaceState(null, '', url)
     setInviteInfo({ room: info.room, key: info.key }); setError(null); setRevision(value => value + 1)
-  }, status, drafts: Object.values(drafts), preview, share, leave, error: error ?? status.error,
+  }, status, peers, cursor, displayName, renameParticipant, drafts: Object.values(drafts), preview, share, leave, error: error ?? status.error,
     retry: () => { setError(null); setRevision(value => value + 1) }, dismissError: () => setError(null) }
 }

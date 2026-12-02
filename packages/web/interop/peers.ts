@@ -5,9 +5,9 @@ import { createInterface } from 'node:readline'
 import { createConnection, type Socket } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
-import type { BoardElement } from '@meshboard/shared-protocol'
+import type { BoardElement, PeerPresence } from '@meshboard/shared-protocol'
 
-type NativeState = { connected: number; relayed: number; invite: string; signaling: boolean; error: string | null; elements: BoardElement[]; previews: BoardElement[] }
+type NativeState = { participants?: PeerPresence[]; connected: number; relayed: number; invite: string; signaling: boolean; error: string | null; elements: BoardElement[]; previews: BoardElement[] }
 const execFileAsync = promisify(execFile)
 export function nativePeer(relay = false) {
   const classpath = readFileSync(new URL('../../native/build/interop/classpath.txt', import.meta.url), 'utf8')

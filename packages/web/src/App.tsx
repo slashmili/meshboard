@@ -1,9 +1,9 @@
-import { trimBoardName, generateBoardName, DEFAULT_BOARD_NAME, boardNameSchema } from '@meshboard/shared-protocol'
+import { presenceColor, trimBoardName, generateBoardName, DEFAULT_BOARD_NAME, boardNameSchema } from '@meshboard/shared-protocol'
 import { resolveConnector } from './connectors'
 import { importImage } from './images'
 import { marquee, selectionBounds } from './selection'
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
-import { FileDown, MoreHorizontal, ImagePlus, Undo2, Redo2, ArrowDownLeft, ArrowUpRight, Circle, CircleHelp, Eraser, Hand, Minus, Monitor, Moon, Sun, MousePointer2, Type, StickyNote, Pencil, Plus, RotateCcw, Share2, Slash, Square, Trash2, X, type LucideIcon } from 'lucide-react'
+import { FileDown, MoreHorizontal, ImagePlus, Undo2, Redo2, ArrowDownLeft, ArrowUpRight, Circle, CircleHelp, Eraser, Hand, Minus, Monitor, Moon, Sun, MousePointer2, Type, StickyNote, Pencil, Plus, RotateCcw, Share2, Slash, Square, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import { Element } from './Element'
 import { MAX_ZOOM, MIN_ZOOM, hitsElement, type Point, type BoardElement, type Tool } from './board'
 import { textElement } from './textElements'
@@ -11,6 +11,7 @@ import { useBoard } from './useBoard'
 import { CrdtDocument } from './sync/CrdtDocument'
 import { useSession } from './sync/useSession'
 import { ShareDialog } from './ShareDialog'
+import { ParticipantsDialog } from './ParticipantsDialog'
 import { RecoveryDialog } from './RecoveryDialog'
 import { THEME_MODES, useTheme, type ThemeMode } from './useTheme'
 import { CANVAS, displayColor } from './appearance'
@@ -115,6 +116,7 @@ export function App() {
   const [imageError, setImageError] = useState('')
   const [imageBusy, setImageBusy] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [participantsOpen, setParticipantsOpen] = useState(false)
   const [recovering, setRecovering] = useState(false)
   const [inputCopyStatus, setInputCopyStatus] = useState('')
   const helpDialog = useRef<HTMLDialogElement>(null)
@@ -184,7 +186,9 @@ export function App() {
               <button className="compact-board-action" disabled={document.getElements().length === 0} onClick={() => { if (optionsMenu.current) optionsMenu.current.open = false; clearDialog.current?.showModal() }}>Clear board</button>
             </div>
           </details>
-          <span className="local-badge" role="status" data-testid="connection-status"><span className="status-dot" /> {connectionLabel}</span>
+          <button className="local-badge participants-button" aria-label="Participants" aria-describedby="participants-connection" aria-haspopup="dialog" aria-controls="participants-dialog" aria-expanded={participantsOpen} title={`Participants · ${connectionLabel}`} onClick={() => { board.cancelGesture(); session.cursor(null); setParticipantsOpen(true) }}>
+            <Users size={16} aria-hidden="true" /><span id="participants-connection" className="participant-connection" role="status" data-testid="connection-status">{connectionLabel}</span>
+          </button>
           <button className="quiet-button recovery-button" aria-label="Saved boards" disabled={imageBusy} onClick={() => { board.cancelGesture(); setRecovering(true) }}><RotateCcw size={16} /><span>Saved boards</span></button>
           <button className="primary-button share-button" aria-label="Share board" onClick={() => { session.share(); setSharing(true) }}><Share2 size={15} /><span>Share</span></button>
           <button className="quiet-button clear-button" aria-label="Clear board" disabled={document.getElements().length === 0} onClick={() => clearDialog.current?.showModal()}><Trash2 size={16} /><span>Clear board</span></button>
@@ -217,7 +221,12 @@ export function App() {
         {imageError && <div className="connection-error" role="alert">{imageError}<button onClick={() => setImageError('')}>Dismiss</button></div>}
         {session.error && <div className="connection-error" role="alert"><span>{session.error}</span>{session.room && <button onClick={session.retry}>Retry</button>}</div>}
         <div className="canvas-surface">
-          <svg ref={board.svgRef} className={`canvas ${board.spaceDown || tool === 'hand' ? 'canvas-pan' : tool === 'eraser' ? 'canvas-eraser' : ''}`} aria-label="Drawing canvas" aria-describedby="canvas-instructions" tabIndex={0} {...board.pointerHandlers} onContextMenu={event => event.preventDefault()}>
+          <svg ref={board.svgRef} className={`canvas ${board.spaceDown || tool === 'hand' ? 'canvas-pan' : tool === 'eraser' ? 'canvas-eraser' : ''}`} aria-label="Drawing canvas" aria-describedby="canvas-instructions" tabIndex={0} {...board.pointerHandlers} onPointerMove={event => {
+            board.pointerHandlers.onPointerMove(event)
+            if (event.pointerType === 'touch') { session.cursor(null); return }
+            const bounds = event.currentTarget.getBoundingClientRect()
+            session.cursor({ x: (event.clientX - bounds.left - x) / zoom, y: (event.clientY - bounds.top - y) / zoom })
+          }} onPointerLeave={() => session.cursor(null)} onPointerCancel={event => { board.pointerHandlers.onPointerCancel(event); session.cursor(null) }} onContextMenu={event => event.preventDefault()}>
             <defs><pattern id="grid" width={24 * zoom} height={24 * zoom} patternUnits="userSpaceOnUse" x={x} y={y}><circle cx={1} cy={1} r={0.8} fill={canvas.grid} /></pattern></defs>
             <rect width="100%" height="100%" fill="url(#grid)" pointerEvents="none" />
             <g transform={`translate(${x} ${y}) scale(${zoom})`} pointerEvents="none" data-testid="drawing-elements">
@@ -233,6 +242,10 @@ export function App() {
               {marquee(board.selection) && <rect {...marquee(board.selection)!} fill={`${canvas.selection}15`} stroke={canvas.selection} strokeWidth={1 / zoom} />}
             </g>}
             <g transform={`translate(${x} ${y}) scale(${zoom})`} pointerEvents="none" opacity={0.65} data-testid="remote-drafts">{remoteDrafts.map(element => <Element key={element.id} element={element} dark={theme.dark} />)}</g>
+            <g pointerEvents="none" data-testid="remote-cursors">{session.peers.filter(peer => peer.cursor).map(peer => <g key={peer.peerId} transform={`translate(${peer.cursor!.x * zoom + x} ${peer.cursor!.y * zoom + y})`}>
+              <path d="M0 0L4 16L8 10L14 8Z" fill={displayColor(presenceColor(peer.peerId), theme.dark)} stroke={canvas.paper} strokeWidth={1.5} />
+              <text x={13} y={23} fontSize={12} fontWeight={600} fill={displayColor(presenceColor(peer.peerId), theme.dark)} stroke={canvas.paper} strokeWidth={3} paintOrder="stroke">{peer.name}</text>
+            </g>)}</g>
           </svg>
         </div>
 
@@ -333,9 +346,10 @@ export function App() {
         <p>{session.room ? 'This removes the strokes and shapes you currently see for everyone on the board.' : 'This removes all your strokes and shapes.'} There’s no undo in this version.</p>
         <div className="dialog-actions"><button className="quiet-button" autoFocus onClick={() => clearDialog.current?.close()}><ArrowDownLeft size={16} /> Keep drawing</button><button className="danger-button" onClick={() => { board.clear(); clearDialog.current?.close() }}>Clear board</button></div>
       </dialog>
+      <ParticipantsDialog open={participantsOpen} displayName={session.displayName} peers={session.peers} dark={theme.dark} onRename={session.renameParticipant} onClose={() => setParticipantsOpen(false)} />
       <RecoveryDialog open={recovering} onClose={() => setRecovering(false)} document={document} session={session} onResume={(next, info) => {
         board.resetView(); textDialog.current?.close(); setTextEdit(null); setTextValue(''); setTextError(''); setImageError('')
-        setDocument(next); session.resume({room: info.room, key: info.key}); setRecovering(false)
+        setParticipantsOpen(false); setDocument(next); session.resume({room: info.room, key: info.key}); setRecovering(false)
       }} />
       <ShareDialog open={sharing} invite={session.invite} onClose={() => setSharing(false)} onLeave={() => { setSharing(false); leaveDialog.current?.showModal() }} />
       <dialog ref={leaveDialog} className="dialog" aria-labelledby="leave-title">

@@ -25,9 +25,11 @@ describe('opt-in local recovery', () => {
   it('resumes full CRDT history with the original invite, without persisting cipher state', () => {
     const storage = new MemoryStorage(), recovery = new LocalRecovery(storage), key = newSessionKey()
     const original = new CrdtDocument(); original.put(element('deleted')); original.remove(['deleted']); original.put(element('kept'))
+    original.initializeName('Neon Recovery Grove')
     const record = recovery.save(room, key, original)
     const resumed = recoveryDocument(parseRecovery([...storage.values.values()][0]))
     expect(resumed.getElements()).toEqual(original.getElements())
+    expect(resumed.getMetadata()).toEqual({name:'Neon Recovery Grove'})
     expect(resumed.ydoc.clientID).not.toBe(original.ydoc.clientID)
     expect(record.key).toBe(key)
     expect(Object.keys(record).sort()).toEqual(['key','room','savedAt','state','version'])

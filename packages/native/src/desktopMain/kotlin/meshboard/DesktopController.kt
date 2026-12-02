@@ -78,6 +78,7 @@ class DesktopController(private val forceRelay: Boolean = false, private val crd
         val open = peers.values.filter { it.open }
         val history = crdt.history()
         mutable.value = mutable.value.copy(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME, canUndo = history.first, canRedo = history.second, elements = elements, previews = previews.values.toList(),
+        participants = awareness.participants().filter { presence -> peers[presence.peerId]?.open == true },
         connected = open.size, connecting = peers.size - open.size, relayed = open.count { it.relayed }, error = error)
     }
     init { mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME) }
@@ -412,7 +413,7 @@ class DesktopController(private val forceRelay: Boolean = false, private val crd
             }
             1L -> {
                 val update = reader.bytes(); reader.end()
-                awareness.receive(update)?.let(::broadcastY)
+                awareness.receive(update, id)?.let(::broadcastY)
                 previews.clear(); previews.putAll(awareness.previews()); report()
             }
             3L -> { reader.end(); sendY(id, p, awareness.all()) }
