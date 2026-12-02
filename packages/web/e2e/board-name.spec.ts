@@ -41,16 +41,20 @@ test('remembers the name and edits the recovered document after resume', async (
   await rename('Remembered Neon Workshop')
   await page.getByRole('button', { name: 'Saved boards', exact: true }).click()
   await page.getByRole('button', { name: 'Remember this board on this device', exact: true }).click()
+  await expect(page.locator('.recovery-name')).toHaveText('Remembered Neon Workshop')
   await page.getByRole('button', { name: 'Keep drawing', exact: true }).click()
   await rename('Remembered Circuit Garden')
   await expect.poll(() => page.evaluate(() => {
     const key = Object.keys(localStorage).find(key => key.startsWith('meshboard.recovery.v1.'))
     return key !== undefined
   })).toBe(true)
+  await page.getByRole('button', { name: 'Saved boards', exact: true }).click()
+  await expect(page.locator('.recovery-name')).toHaveText('Remembered Circuit Garden')
   // pagehide flushes the explicit opt-in checkpoint before the reload.
   await page.reload()
   await expect(title).toHaveAttribute('title', 'Untitled board')
   await page.getByRole('button', { name: 'Saved boards', exact: true }).click()
+  await expect(page.locator('.recovery-name')).toHaveText('Remembered Circuit Garden')
   await page.getByRole('button', { name: 'Resume', exact: true }).click()
   await expect(title).toHaveAttribute('title', 'Remembered Circuit Garden')
   await rename('Resumed Mesh Studio')

@@ -218,6 +218,7 @@ kbd { font-family: inherit; color: #8a967c; padding: 2px 5px; border: 1px solid 
 .board-options button { width: 100%; padding: 8px; }
 [data-theme='dark'] .board-options > div { background: #24352d; }
 .recovery-entry { padding: 12px 0; border-bottom: 1px solid currentColor; }
+.recovery-name { overflow-wrap: anywhere; }
 
 .board-options .compact-board-action { display: none; }
 @media (max-width: 800px) {

@@ -9,6 +9,8 @@ export function RecoveryDialog({ open, onClose, document, session, onResume }: {
   onResume: (document: CrdtDocument, invite: Invite) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const openRef = useRef(open)
+  openRef.current = open
   const [store] = useState(() => { try { return new LocalRecovery(localStorage) } catch { return null } })
   const [entries, setEntries] = useState<RecoveryEntry[]>([])
   const [enabled, setEnabled] = useState<Invite | null>(null)
@@ -29,7 +31,7 @@ export function RecoveryDialog({ open, onClose, document, session, onResume }: {
     const save = () => {
       clearTimeout(pending)
       if (enabledRef.current?.room !== enabled.room) return
-      try { store.save(enabled.room, enabled.key, document); setSaved(true); setError('') }
+      try { store.save(enabled.room, enabled.key, document); setSaved(true); setError(''); if (openRef.current) refresh() }
       catch { setSaved(false); setError('This board could not be saved. Your active board and previous saved copy are unchanged. Check available storage, then retry.') }
     }
     const unsubscribe = document.subscribe(() => { clearTimeout(pending); pending = setTimeout(save, 200) })
@@ -63,7 +65,10 @@ export function RecoveryDialog({ open, onClose, document, session, onResume }: {
     {error && <p role="alert">{error}</p>}
     <button className="primary-button" disabled={!store} onClick={remember}>{enabled && saved ? 'Saved · save again' : 'Remember this board on this device'}</button>
     {entries.map(entry => <div key={entry.id} className="recovery-entry">
-      <p>{entry.record ? `Board saved ${new Date(entry.record.savedAt).toLocaleString()}` : 'Damaged saved board'}</p>
+      {entry.record ? <>
+        <p className="recovery-name"><strong>{entry.name}</strong></p>
+        <p>Saved {new Date(entry.record.savedAt).toLocaleString()}</p>
+      </> : <p>Damaged saved board</p>}
       {entry.record && <button className="quiet-button" onClick={() => {
         try {
           const next = recoveryDocument(entry.record!)
