@@ -22,6 +22,15 @@ describe('opt-in local recovery', () => {
     expect(recovery.entries()).toEqual([])
     expect(storage.length).toBe(0)
   })
+  it('lists the saved board name and updates it after a rename', () => {
+    const storage = new MemoryStorage(), recovery = new LocalRecovery(storage), key = newSessionKey()
+    const document = new CrdtDocument()
+    document.initializeName('Neon Workshop'); recovery.save(room, key, document)
+    expect(recovery.entries()[0].name).toBe('Neon Workshop')
+    document.rename('Circuit Garden'); recovery.save(room, key, document)
+    expect(recovery.entries()[0].name).toBe('Circuit Garden')
+    expect(recoveryDocument(recovery.entries()[0].record!).getMetadata().name).toBe('Circuit Garden')
+  })
   it('resumes full CRDT history with the original invite, without persisting cipher state', () => {
     const storage = new MemoryStorage(), recovery = new LocalRecovery(storage), key = newSessionKey()
     const original = new CrdtDocument(); original.put(element('deleted')); original.remove(['deleted']); original.put(element('kept'))
@@ -61,7 +70,7 @@ describe('opt-in local recovery', () => {
   it('lists corrupt records for explicit deletion and refuses malformed or extra fields', () => {
     const storage = new MemoryStorage(), recovery = new LocalRecovery(storage)
     storage.setItem('meshboard.recovery.v1.broken', '{')
-    expect(recovery.entries()).toEqual([{ id: 'meshboard.recovery.v1.broken', record: null }])
+    expect(recovery.entries()).toEqual([{ id: 'meshboard.recovery.v1.broken', record: null, name: null }])
     recovery.delete(recovery.entries()[0].id)
     expect(() => parseRecovery('{}')).toThrow()
     expect(() => parseRecovery(JSON.stringify({version:1,room,key:newSessionKey(),state:'',savedAt:0,counter:1}))).toThrow()

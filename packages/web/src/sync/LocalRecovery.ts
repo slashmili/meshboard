@@ -1,4 +1,5 @@
 import * as Y from 'yjs'
+import { DEFAULT_BOARD_NAME } from '@meshboard/shared-protocol'
 import { CrdtDocument } from './CrdtDocument'
 import { decodeSessionKey } from './FrameCipher'
 
@@ -7,7 +8,7 @@ const MAX_STATE = 2 * 1024 * 1024
 const MAX_RECORD = 3 * 1024 * 1024
 const ROOM = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 export interface RecoveryRecord { version: 1; room: string; key: string; state: string; savedAt: number }
-export interface RecoveryEntry { id: string; record: RecoveryRecord | null }
+export interface RecoveryEntry { id: string; record: RecoveryRecord | null; name: string | null }
 
 function encode(bytes: Uint8Array) {
   let raw = ''
@@ -26,14 +27,17 @@ export function recoveryDocument(record: RecoveryRecord): CrdtDocument {
   try { document.applyUpdate(decode(record.state)); return document }
   catch (error) { document.ydoc.destroy(); throw error }
 }
-export function parseRecovery(raw: string): RecoveryRecord {
+function readRecovery(raw: string): { record: RecoveryRecord; name: string } {
   if (raw.length > MAX_RECORD) throw new Error('Recovery record is too large.')
   const record = JSON.parse(raw) as RecoveryRecord
   if (!record || Object.keys(record).sort().join(',') !== 'key,room,savedAt,state,version' || record.version !== 1 || typeof record.room !== 'string' || !ROOM.test(record.room) || typeof record.key !== 'string' || typeof record.state !== 'string' || !Number.isSafeInteger(record.savedAt) || record.savedAt < 0) throw new Error('Invalid recovery record.')
   decodeSessionKey(record.key)
   const document = recoveryDocument(record)
-  document.ydoc.destroy()
-  return record
+  try { return { record, name: document.getMetadata().name ?? DEFAULT_BOARD_NAME } }
+  finally { document.ydoc.destroy() }
+}
+export function parseRecovery(raw: string): RecoveryRecord {
+  return readRecovery(raw).record
 }
 
 /** Single-key replacement is atomic: failed writes retain the previous record. */
@@ -45,10 +49,10 @@ export class LocalRecovery {
       const id = this.storage.key(i)
       if (!id?.startsWith(PREFIX)) continue
       try {
-        const record = parseRecovery(this.storage.getItem(id) ?? '')
+        const { record, name } = readRecovery(this.storage.getItem(id) ?? '')
         if (id !== PREFIX + record.room) throw new Error('Recovery ID mismatch.')
-        entries.push({ id, record })
-      } catch { entries.push({ id, record: null }) }
+        entries.push({ id, record, name })
+      } catch { entries.push({ id, record: null, name: null }) }
     }
     return entries.sort((a, b) => (b.record?.savedAt ?? 0) - (a.record?.savedAt ?? 0))
   }
