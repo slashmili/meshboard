@@ -42,7 +42,6 @@ private val MobilePalette = listOf("Ink" to "#293b36", "Fern" to "#387c59", "Blu
 fun MobileBoardApp(
     controller: DrawingController,
     defaultOrigin: String = "https://",
-    boardTitle: String = "Meshboard",
     uiState: TabletUiState? = null,
     shareInvite: ((String) -> Unit)? = null,
     backHandler: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
@@ -129,8 +128,8 @@ fun MobileBoardApp(
         }.focusable()) {
             val layout = tabletLayout(maxWidth.value / LocalDensity.current.fontScale, maxHeight.value)
             Column(Modifier.fillMaxSize()) {
-                TabletHeader(boardTitle, state.connectionLabel, layout == TabletLayout.Wide, sharing != null && qrImage != null, sharing != null, dark,
-                    onSession = { open("session") }, onJoin = { open("join") }, onShare = { copied = false; open("share") }, onMenu = { open("board") })
+                TabletHeader(state.boardName, state.connectionLabel, layout == TabletLayout.Wide, sharing != null && qrImage != null, sharing != null, dark,
+                    onSession = { open("session") }, onRename = { open("rename") }, onJoin = { open("join") }, onShare = { copied = false; open("share") }, onMenu = { open("board") })
                 HorizontalDivider(color = colors.outline.copy(alpha = .5f))
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 Canvas(Modifier.fillMaxSize().clipToBounds().testTag("mobile-canvas").semantics {
@@ -334,7 +333,9 @@ fun MobileBoardApp(
                         TabletSheet(dialog!!, wide, { dialog = null }) {
                             when (dialog) {
                                 "board" -> {
-                                    Text("Board", style = MaterialTheme.typography.titleMedium)
+                                    Text(state.boardName, style = MaterialTheme.typography.titleMedium)
+                                    TabletMenuAction("Rename board", "mobile-rename") { open("rename") }
+                                    TabletMenuAction("Session details") { open("session") }
                                     TabletMenuAction("Tool properties", "mobile-tool-properties") { open("properties") }
                                     if (tool == Tool.Select) TabletMenuAction("Objects", "mobile-objects") { open("objects") }
                                     InsertImageButton(controller, { view.world(Point(canvasSize.width / density / 2, canvasSize.height / density / 2)) }, { cancel() }, onComplete = { dialog = null }, label = "Insert image", modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))
@@ -433,6 +434,7 @@ fun MobileBoardApp(
             }
         }
         textEdit?.let { editing -> TextEditor(editing, deleted = editingExisting && state.elements.none { it.id == editing.id }, onSave = { controller.put(it); textEdit = null; feedback = "Text saved" }, onDismiss = { textEdit = null }) }
+        if (dialog == "rename") BoardNameDialog(state.boardName, { dialog = null }, controller::rename)
         if (dialog == "clear") AlertDialog(onDismissRequest = { dialog = null }, title = { Text("Clear this board?") }, text = { Text("Remove every object${if (state.invite.isNotEmpty()) " for everyone" else ""}? You can undo this action while this session is open.") },
             confirmButton = { Button(onClick = { controller.remove(state.elements.map { it.id }); dialog = null; feedback = "Board cleared" }, modifier = Modifier.testTag("mobile-confirm-clear")) { Text("Clear board") } },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } })

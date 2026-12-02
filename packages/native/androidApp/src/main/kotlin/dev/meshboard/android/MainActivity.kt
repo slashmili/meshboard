@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
             val board: BoardViewModel = viewModel()
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 MobileBoardApp(board.controller,
-                    boardTitle = "Meshboard",
+
                     uiState = board.tabletUi,
                     appearanceStore = appearance,
                     scanner = { events -> AndroidQrScanner(events) },

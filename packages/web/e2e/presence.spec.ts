@@ -41,7 +41,7 @@ test.describe('narrow phone participants', () => {
     expect(header!.height).toBe(61)
     let previousEnd = 0
     await expect(page.getByTestId('brand-logo')).toBeVisible()
-    for (const control of [page.locator('header .brand'), participants, page.getByRole('button', {name:'Saved boards',exact:true}), page.getByRole('button', {name:'Share board',exact:true}), page.getByRole('button', {name:'Clear board',exact:true})]) {
+    for (const control of [page.locator('header .brand'), page.getByLabel('Board options', {exact:true}), participants, page.getByRole('button', {name:'Share board',exact:true})]) {
       const bounds = await control.boundingBox()
       expect(bounds).not.toBeNull()
       expect(bounds!.x).toBeGreaterThanOrEqual(previousEnd)
@@ -66,6 +66,7 @@ test.describe('narrow phone participants', () => {
     await dialog.getByRole('button', {name:'Close participants'}).tap()
     await expect(dialog).not.toBeVisible()
     await expect(participants).toBeFocused()
+    await page.getByLabel('Board options', {exact:true}).tap()
     await page.getByRole('button', {name:'Saved boards',exact:true}).tap()
     await expect(page.getByRole('dialog', {name:'Saved boards on this device'})).toBeVisible()
     await page.getByRole('button', {name:'Keep drawing',exact:true}).tap()

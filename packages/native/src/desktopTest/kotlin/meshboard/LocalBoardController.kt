@@ -16,13 +16,14 @@ class LocalBoardController(private val createId: () -> String) : DrawingControll
     override fun move(ids: List<String>, delta: Point) = update { document.move(ids, delta) }
     override fun preview(element: BoardElement?) { }
     fun discard() { document.close(); document = JvmCrdtBoard(); mutable.value = BoardState() }
+    override fun rename(name: String) = update { document.rename(name) }
     override fun undo() = update { document.undo() }
     override fun redo() = update { document.redo() }
     private fun update(action: () -> Unit) {
         try {
             action()
             val history = document.history()
-            mutable.value = BoardState(elements = document.elements(), canUndo = history.first, canRedo = history.second)
+            mutable.value = BoardState(boardName = document.metadata().name ?: DEFAULT_BOARD_NAME, elements = document.elements(), canUndo = history.first, canRedo = history.second)
         } catch (_: IllegalArgumentException) {
             mutable.value = mutable.value.copy(error = "That change exceeds the session limits or is invalid.")
         }

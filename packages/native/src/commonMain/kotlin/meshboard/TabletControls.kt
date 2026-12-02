@@ -77,13 +77,13 @@ private fun TabletSurface(modifier: Modifier = Modifier, content: @Composable ()
 }
 
 @Composable
-internal fun TabletHeader(title: String, status: String, wide: Boolean, sharing: Boolean, joining: Boolean, dark: Boolean, onSession: () -> Unit, onJoin: () -> Unit, onShare: () -> Unit, onMenu: () -> Unit) {
+internal fun TabletHeader(title: String, status: String, wide: Boolean, sharing: Boolean, joining: Boolean, dark: Boolean, onSession: () -> Unit, onRename: () -> Unit, onJoin: () -> Unit, onShare: () -> Unit, onMenu: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).background(colors.surface).padding(horizontal = 12.dp).testTag("mobile-header").semantics { isTraversalGroup = true; traversalIndex = 0f },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         MeshboardLogo(Modifier.size(28.dp))
-        Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Session details", onClick = onSession).padding(vertical = 6.dp)) {
-            Text(title, color = colors.primary, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Rename board", onClick = onRename).padding(vertical = 6.dp)) {
+            Text(title, Modifier.testTag("mobile-board-name"), color = colors.primary, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(status, Modifier.testTag("mobile-connection-status"), color = colors.onSurfaceVariant, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (wide) HeaderAction("Session details", false, "mobile-session", onSession)
@@ -214,7 +214,11 @@ internal fun TabletSheet(name: String, wide: Boolean, dismiss: () -> Unit, conte
                 .pointerInput(Unit) { detectTapGestures(onTap = {}) }.testTag("tablet-panel-$name"),
                 color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+                    // Each panel opens at its own beginning, including after scrolling
+                    // Board options to a navigation action in a short tablet window.
+                    key(name) {
+                        Column(Modifier.weight(1f, fill = false).testTag("tablet-panel-content").verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+                    }
                     TextButton(dismiss, Modifier.align(Alignment.End).heightIn(min = 48.dp)) { Text("Done") }
                 }
             }

@@ -45,6 +45,18 @@ class CanvasTest {
         rule.onNodeWithTag("mobile-more").performClick()
         rule.onNodeWithTag("mobile-tool-properties").performScrollTo().performClick()
     }
+    private fun menuAction(tag: String): SemanticsNodeInteraction {
+        // Exercise the real scrolling menu: offscreen Android nodes have clipped
+        // zero bounds, so ScrollTo cannot locate these lower actions reliably.
+        rule.onNodeWithTag("tablet-panel-content", useUnmergedTree = true).performTouchInput {
+            down(Offset(center.x, height * .85f))
+            moveTo(Offset(center.x, height * .05f), delayMillis = 500)
+            advanceEventTime(200) // Hold before lift so no fling remains in flight.
+            up()
+        }
+        rule.mainClock.advanceTimeBy(1000) // Drain the rule's queued UI dispatcher.
+        return rule.onNodeWithTag(tag).assertIsDisplayed()
+    }
     private fun selectionCount(value: Int) {
         toolProperties()
         rule.onNodeWithTag("mobile-selection-count", useUnmergedTree = true).assertTextEquals("$value selected")
@@ -99,7 +111,7 @@ class CanvasTest {
         rule.onNodeWithTag("mobile-redo").performClick(); count(1)
         mobileTool("rectangle"); draw(); count(2)
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-clear").performClick()
+        menuAction("mobile-clear").performClick()
         rule.onNodeWithTag("mobile-confirm-clear").performClick(); count(0)
         rule.onNodeWithTag("mobile-undo").performClick(); count(2)
         rule.onNodeWithTag("mobile-redo").performClick(); count(0)
@@ -112,10 +124,10 @@ class CanvasTest {
         canvas().performTouchInput { click(Offset(width * .25f, height * .3f)) }; count(0)
         mobileTool("ellipse"); draw(); count(1)
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-clear").performClick()
+        menuAction("mobile-clear").performClick()
         rule.onNodeWithText("Cancel").performClick(); count(1)
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-clear").performClick()
+        menuAction("mobile-clear").performClick()
         rule.onNodeWithTag("mobile-confirm-clear").performClick(); count(0)
     }
 
@@ -151,7 +163,7 @@ class CanvasTest {
             rule.onNodeWithText("Reset view").performClick()
         rule.onNodeWithTag("mobile-zoom").assertTextEquals("100%")
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-help").performClick()
+        menuAction("mobile-help").performClick()
         rule.onNodeWithText("Back to the board").performClick()
         count(1)
     }
@@ -232,7 +244,13 @@ class CanvasTest {
     }
 
     @Test fun compactHeaderKeepsSharingVisibleAndSecondaryActionsInMenu() {
-        rule.onNodeWithText("Meshboard").assertIsDisplayed()
+        val boardName = rule.onNodeWithTag("mobile-board-name", useUnmergedTree = true).assertIsDisplayed()
+        val generated = boardName.fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        org.junit.Assert.assertTrue("Expected a generated three-word board name", Regex("^[A-Z][a-z]+ [A-Z][a-z]+ [A-Z][a-z]+$").matches(generated))
+        boardName.performClick()
+        rule.onNodeWithTag("board-name-input").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString(generated)))
+        rule.onNodeWithText("Cancel").performClick()
+        boardName.assertTextEquals(generated)
         rule.onNodeWithContentDescription("Meshboard logo").assertIsDisplayed()
         rule.onNodeWithTag("mobile-header").assertHeightIsEqualTo(56.dp)
         rule.onNodeWithTag("mobile-header-join").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
@@ -241,8 +259,8 @@ class CanvasTest {
         rule.onNodeWithTag("mobile-help").assertDoesNotExist()
         rule.onNodeWithTag("mobile-clear").assertDoesNotExist()
         rule.onNodeWithTag("mobile-more").assertHeightIsAtLeast(48.dp).performClick()
-        rule.onNodeWithTag("mobile-clear").assertIsDisplayed().assertIsNotEnabled()
-        rule.onNodeWithTag("mobile-help").performClick()
+        menuAction("mobile-clear").assertIsNotEnabled()
+        menuAction("mobile-help").performClick()
         rule.onNodeWithText("Back to the board").performClick()
         canvas().assertIsDisplayed()
     }
