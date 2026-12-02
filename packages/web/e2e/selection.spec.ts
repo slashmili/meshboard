@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './server-fixtures'
 async function drag(page: import('@playwright/test').Page, a: number[], b: number[]) {
   await page.mouse.move(a[0], a[1]); await page.mouse.down(); await page.mouse.move(b[0], b[1]); await page.mouse.up()
 }

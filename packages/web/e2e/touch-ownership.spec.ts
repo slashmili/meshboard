@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './server-fixtures'
 
 test('canvas owns native touch defaults while controls retain their normal touch behavior', async ({ page }) => {
   await page.goto('/?input-debug=1')

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './server-fixtures'
 import { drawPressure } from '../interop/pressure'
 
 for (const missing of ['isSecureContext', 'RTCPeerConnection', 'crypto', 'createImageBitmap', 'TextEncoder', 'URLSearchParams.size']) {

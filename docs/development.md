@@ -75,6 +75,15 @@ On Linux, the browser also needs its normal system libraries. A compatible
 existing Chromium can be selected with `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
 
+Browser specs import `test` from `e2e/server-fixtures.ts`. Each scenario owns a
+fresh loopback Vite server and signaling/credential budget on an assigned port;
+tests do not reuse a running development server. Manually created browser
+contexts must use the fixture's `baseURL` or an absolute invite from that server,
+not a hardcoded port. After `pnpm build`, run
+`MESHBOARD_TEST_BUILD=1 pnpm test:e2e` to exercise fresh production previews.
+Keep `pnpm turn` running for actual relay-only checks. Scenario isolation keeps
+the production credential limit unchanged instead of raising it for tests.
+
 ## Web local recovery
 
 Recovery is off by default. Use **Saved boards** to explicitly remember the active

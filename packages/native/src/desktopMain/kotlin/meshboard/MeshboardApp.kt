@@ -67,6 +67,7 @@ fun MeshboardApp(controller: BoardController, defaultOrigin: String = "http://12
     val colors = appearanceColors(dark)
     val canvasColors = DisplayColors.canvas(dark)
     BoardTheme(colors) {
+        if (dialog == "rename") BoardNameDialog(state.boardName, { dialog = null }, controller::rename)
         Column(Modifier.fillMaxSize().background(colors.background).onPreviewKeyEvent { event ->
             if (dialog != null || textEdit != null || event.isAltPressed) return@onPreviewKeyEvent false
             if ((event.isCtrlPressed || event.isMetaPressed) && event.type == KeyEventType.KeyDown && event.key in listOf(Key.Z, Key.Y)) {
@@ -84,7 +85,7 @@ fun MeshboardApp(controller: BoardController, defaultOrigin: String = "http://12
                 MeshboardLogo(Modifier.size(36.dp))
                 Text("Meshboard", color = colors.primary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 VerticalDivider(Modifier.height(28.dp))
-                Column { Text("Untitled board", fontSize = 13.sp, fontWeight = FontWeight.Medium); Text("Desktop · a space for ideas", color = colors.onSurfaceVariant, fontSize = 10.sp) }
+                Column(Modifier.widthIn(max = 240.dp).clickable(onClickLabel = "Rename board") { cancel(); dialog = "rename" }) { Text(state.boardName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 13.sp, fontWeight = FontWeight.Medium); Text("Desktop · a space for ideas", color = colors.onSurfaceVariant, fontSize = 10.sp) }
                 Spacer(Modifier.weight(1f))
                 Surface(shape = RoundedCornerShape(30.dp), color = colors.primaryContainer, border = BorderStroke(1.dp, colors.outline)) { Text(state.connectionLabel, Modifier.padding(10.dp, 7.dp).testTag("connection-status"), fontSize = 11.sp, color = colors.primary) }
                 TextButton(onClick = { cancel(); dialog = "join" }) { Text("Join", fontSize = 12.sp) }

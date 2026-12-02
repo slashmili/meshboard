@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './server-fixtures'
 import { PDFDocument } from 'pdf-lib'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -25,6 +25,18 @@ test('uses the resumed board metadata for the PDF filename', async ({ page }) =>
   await page.getByRole('button', { name: 'Save PDF', exact: true }).click()
   expect((await downloaded).suggestedFilename()).toBe('Neon-Kernel-Riot.pdf')
   await expect(drawing(page)).toHaveCount(1)
+  const title = page.getByRole('button', { name: 'Rename board', exact: true })
+  await expect(title).toHaveAttribute('title', 'Neon Kernel Riot')
+  await title.click()
+  await page.getByRole('textbox', { name: 'Board name', exact: true }).fill('Renamed Mesh Studio')
+  await page.getByRole('button', { name: 'Save name', exact: true }).click()
+  await page.getByRole('button', { name: 'Export PDF', exact: true }).click()
+  const renamedDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save PDF', exact: true }).click()
+  expect((await renamedDownload).suggestedFilename()).toBe('Renamed-Mesh-Studio.pdf')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(title).toHaveAttribute('title', 'Neon Kernel Riot')
+
 })
 
 test('downloads a board-only PDF; cancellation and write failures preserve drawings', async ({ page }, info) => {
@@ -40,7 +52,9 @@ test('downloads a board-only PDF; cancellation and write failures preserve drawi
   const downloaded = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save PDF', exact: true }).click()
   const download = await downloaded
-  expect(download.suggestedFilename()).toBe('Untitled-board.pdf')
+  const generated = await page.getByRole('button', { name: 'Rename board', exact: true }).getAttribute('title')
+  expect(generated).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+ [A-Z][a-z]+$/)
+  expect(download.suggestedFilename()).toBe(generated!.replaceAll(' ', '-') + '.pdf')
   const path = info.outputPath('download.pdf'); await download.saveAs(path)
   const pdf = await PDFDocument.load(await readFile(path))
   expect(pdf.getPageCount()).toBe(1)
@@ -107,6 +121,7 @@ test('exports all element types, embedded image, Unicode, pressure and multiple 
   const downloaded = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save PDF', exact: true }).click()
   const download = await downloaded
+  expect(download.suggestedFilename()).toBe('Untitled-board.pdf') // Legacy/unnamed joining document.
   const path = info.outputPath('representative.pdf'); await download.saveAs(path)
   const bytes = await readFile(path)
   const pdf = await PDFDocument.load(bytes)

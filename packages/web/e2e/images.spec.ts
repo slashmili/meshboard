@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './server-fixtures'
 import { fileURLToPath } from 'node:url'
 const fixture = (ext:string) => fileURLToPath(new URL(`../../shared-protocol/fixtures/image.${ext}`,import.meta.url))
 test('insert PNG and JPEG, move, undo, erase, and reject invalid files', async ({page}) => {

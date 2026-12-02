@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './server-fixtures'
 
 test('text and notes can be created, edited, canceled and erased without interpreting markup', async ({ page }, testInfo) => {
   await page.goto('/')
@@ -31,11 +31,11 @@ test('text and notes can be created, edited, canceled and erased without interpr
   await expect(objects).toHaveCount(1)
 })
 
-test('notes work on a narrow touch layout', async ({ browser }) => {
+test('notes work on a narrow touch layout', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
   try {
     const page = await context.newPage()
-    await page.goto('http://127.0.0.1:5173/')
+    await page.goto(baseURL!)
     await page.getByRole('button', { name: 'Sticky note (N)' }).tap()
     const cdp = await context.newCDPSession(page)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 0, x: 140, y: 500 }, { id: 1, x: 240, y: 500 }] })

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './server-fixtures'
 import { drawPressure } from '../interop/pressure'
 
 test('stylus pressure varies width and release preserves the last contact pressure', async ({ page }) => {

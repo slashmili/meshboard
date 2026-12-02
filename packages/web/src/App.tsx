@@ -1,8 +1,9 @@
+import { trimBoardName, generateBoardName, DEFAULT_BOARD_NAME, boardNameSchema } from '@meshboard/shared-protocol'
 import { resolveConnector } from './connectors'
 import { importImage } from './images'
 import { marquee, selectionBounds } from './selection'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { FileDown, ImagePlus, Undo2, Redo2, ArrowDownLeft, ArrowUpRight, Circle, CircleHelp, Eraser, Hand, Minus, Monitor, Moon, Sun, MousePointer2, Type, StickyNote, Pencil, Plus, RotateCcw, Share2, Slash, Square, Trash2, X, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { FileDown, MoreHorizontal, ImagePlus, Undo2, Redo2, ArrowDownLeft, ArrowUpRight, Circle, CircleHelp, Eraser, Hand, Minus, Monitor, Moon, Sun, MousePointer2, Type, StickyNote, Pencil, Plus, RotateCcw, Share2, Slash, Square, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Element } from './Element'
 import { MAX_ZOOM, MIN_ZOOM, hitsElement, type Point, type BoardElement, type Tool } from './board'
 import { textElement } from './textElements'
@@ -15,7 +16,6 @@ import { THEME_MODES, useTheme, type ThemeMode } from './useTheme'
 import { CANVAS, displayColor } from './appearance'
 import { choosePdfFile, savePdf } from './savePdf'
 import { pdfFilename } from './pdfLayout'
-import { DEFAULT_BOARD_NAME } from '@meshboard/shared-protocol'
 
 const TOOLS: { id: Tool; label: string; key: string; icon: LucideIcon }[] = [
   { id: 'select', label: 'Select', key: 'V', icon: MousePointer2 },
@@ -64,7 +64,25 @@ export function App() {
   const [tool, setTool] = useState<Tool>('pen')
   const [color, setColor] = useState(COLORS[0].value)
   const [width, setWidth] = useState(3)
-  const [document, setDocument] = useState(() => new CrdtDocument())
+  const [document, setDocument] = useState(() => {
+    const next = new CrdtDocument()
+    // A loaded invitation is always a join: never compete with its creator's name.
+    if (!location.hash) next.initializeName(generateBoardName())
+    return next
+  })
+  const boardName = useSyncExternalStore(document.subscribe, () => document.getMetadata().name ?? DEFAULT_BOARD_NAME)
+  const [nameValue, setNameValue] = useState('')
+  const [nameError, setNameError] = useState('')
+  const nameDialog = useRef<HTMLDialogElement>(null)
+  const optionsMenu = useRef<HTMLDetailsElement>(null)
+  function editName() {
+    setNameValue(boardName); setNameError(''); if (optionsMenu.current) optionsMenu.current.open = false
+    nameDialog.current?.showModal()
+  }
+  function saveName() {
+    if (document.rename(nameValue)) nameDialog.current?.close()
+    else setNameError('Use a name of 1–60 characters without control characters.')
+  }
   const session = useSession(document)
   const previousDocument = useRef(document)
   useEffect(() => {
@@ -157,8 +175,15 @@ export function App() {
           <span>Meshboard</span>
         </div>
         <span className="header-divider" />
-        <div className="board-title">Untitled board <span>A space for ideas</span></div>
+        <button className="board-title" aria-label="Rename board" title={boardName} onClick={editName}>{boardName}<span>A space for ideas</span></button>
         <div className="header-actions">
+          <details className="board-options" ref={optionsMenu}>
+            <summary aria-label="Board options" title="Board options"><MoreHorizontal size={20} /></summary>
+            <div><strong>{boardName}</strong><button onClick={editName}>Rename board</button>
+              <button className="compact-board-action" disabled={imageBusy} onClick={() => { if (optionsMenu.current) optionsMenu.current.open = false; board.cancelGesture(); setRecovering(true) }}>Saved boards</button>
+              <button className="compact-board-action" disabled={document.getElements().length === 0} onClick={() => { if (optionsMenu.current) optionsMenu.current.open = false; clearDialog.current?.showModal() }}>Clear board</button>
+            </div>
+          </details>
           <span className="local-badge" role="status" data-testid="connection-status"><span className="status-dot" /> {connectionLabel}</span>
           <button className="quiet-button recovery-button" aria-label="Saved boards" disabled={imageBusy} onClick={() => { board.cancelGesture(); setRecovering(true) }}><RotateCcw size={16} /><span>Saved boards</span></button>
           <button className="primary-button share-button" aria-label="Share board" onClick={() => { session.share(); setSharing(true) }}><Share2 size={15} /><span>Share</span></button>
@@ -265,6 +290,16 @@ export function App() {
         <span className="checkpoint-label" data-testid="connection-route">{session.status.connected ? session.status.relay ? 'VIA RELAY' : 'DIRECT CONNECTION' : 'DRAW TOGETHER'} <span>/</span> 02</span>
       </footer>
 
+      <dialog ref={nameDialog} className="dialog" aria-labelledby="board-name-title">
+        <h2 id="board-name-title">Rename board</h2>
+        <form onSubmit={event => { event.preventDefault(); saveName() }}>
+          <label className="invite-label" htmlFor="board-name">Board name</label>
+          <input id="board-name" autoFocus type="text" value={nameValue} onChange={event => { setNameValue(event.target.value); setNameError('') }} aria-describedby="board-name-help" />
+          <p id="board-name-help">1–60 characters. Shared with everyone on this board.</p>
+          {nameError && <p role="alert">{nameError}</p>}
+          <div className="dialog-actions"><button type="button" className="quiet-button" onClick={() => nameDialog.current?.close()}>Cancel</button><button className="primary-button" disabled={!boardNameSchema.safeParse(trimBoardName(nameValue)).success}>Save name</button></div>
+        </form>
+      </dialog>
       <dialog ref={pdfDialog} className="dialog" aria-labelledby="pdf-title" onCancel={() => pdfAbort.current?.abort()}>
         <h2 id="pdf-title">Export board as PDF</h2>
         <p>Save the current board on white paper. A4 landscape pages keep text at its original size; larger boards continue across pages from left to right, then top to bottom.</p>

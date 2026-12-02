@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './server-fixtures'
 
 test('arrows have two wings, snap with Shift and can be erased by the head', async ({ page }) => {
   await page.goto('/')
