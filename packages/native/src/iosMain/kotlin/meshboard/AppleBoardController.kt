@@ -6,6 +6,7 @@ import kotlin.io.encoding.Base64
 import meshboard.crdt.CachedCrdtBoard
 import meshboard.crdt.CrdtBoard
 import platform.Foundation.NSUUID
+import platform.Foundation.timeIntervalSince1970
 /** Implemented by the Swift host. All calls and callbacks run on the main thread. */
 interface AppleNetwork {
     fun listen(events: AppleNetworkEvents?)
