@@ -74,10 +74,10 @@ class AppleControllerTest {
     @Test fun presenceUpdatesDoNotDecodeAnUnchangedBoard() {
         var decodes = 0
         val net = Network()
-        val controller = AppleBoardController(net) {
+        val controller = AppleBoardController(net, crdtFactory = {
             val board = AppleCrdtBoard()
             object : CrdtBoard by board { override fun elements() = board.elements().also { decodes++ } }
-        }
+        })
         try {
             controller.put(stroke)
             controller.share("https://board.test")
