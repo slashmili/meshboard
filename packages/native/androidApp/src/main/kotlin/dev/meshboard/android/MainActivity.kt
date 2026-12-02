@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import meshboard.KeyValueAppearanceStore
@@ -28,16 +31,20 @@ class BoardViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 class MainActivity : ComponentActivity() {
+    private var appActive by mutableStateOf(false)
+    override fun onResume() { super.onResume(); appActive = true }
+    override fun onPause() { appActive = false; super.onPause() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        io.github.vinceglb.filekit.core.FileKit.init(this)
         enableEdgeToEdge()
-        // Only the local appearance choice is persisted; board data stays in memory.
+        // Appearance is separate from explicitly opted-in local board recovery.
         val preferences = getSharedPreferences("meshboard.preferences", MODE_PRIVATE)
         val appearance = KeyValueAppearanceStore(read = { preferences.getString(it, null) }, write = { key, value -> preferences.edit().putString(key, value).apply() })
         setContent {
             val board: BoardViewModel = viewModel()
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                MobileBoardApp(board.controller,
+                MobileBoardApp(board.controller, appActive = appActive,
 
                     uiState = board.tabletUi,
                     appearanceStore = appearance,

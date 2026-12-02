@@ -93,6 +93,14 @@ not a hardcoded port. After `pnpm build`, run
 Keep `pnpm turn` running for actual relay-only checks. Scenario isolation keeps
 the production credential limit unchanged instead of raising it for tests.
 
+## Portable snapshots
+
+Use **Board options → Export snapshot / Import snapshot** on web, **Snapshots** in
+the desktop canvas action bar, or **Board options → Snapshots** on tablets. Files
+contain the visible board name/content only. Import confirms replacement of this
+local copy and starts a fresh encrypted session; cancellation or invalid input
+retains the active board. See [the format and validation notes](snapshots.md).
+
 ## Web local recovery
 
 Recovery is off by default. Use **Saved boards** to explicitly remember the active
@@ -107,9 +115,19 @@ fresh authentication/encryption state. **Delete saved copy** stops autosave for
 that board without clearing the active drawing or affecting other participants.
 Recovery records are separate from portable exports/imports. Imports always start
 a fresh session. Browser storage may be cleared or evicted, so recovery is not an
-exported backup. Multiple tabs merge the latest checkpoint before each atomic
-write; simultaneous writes are not protected by a cross-tab transaction lock.
-Native recovery is not implemented by this web increment.
+exported backup. Multiple tabs serialize checkpoint read/merge/write, resume and deletion with the
+origin-scoped Web Locks API. Autosaves cannot recreate a deleted record. Recovery
+is unavailable when that API or local storage is unavailable; drawing still works.
+An interrupted/closed tab retains the last complete checkpoint; a queued asynchronous
+save is not guaranteed to finish during unload.
+
+Native apps offer **Saved boards** in the tablet Board menu and desktop canvas
+actions. Opt-in stores the original invite and full validated CRDT history locally,
+with named entries, explicit resume and deletion. Desktop/Android writes merge under
+a per-record file lock and replace checkpoints atomically. Android uses app-private
+no-backup storage; iOS uses protected Application Support files excluded from backup.
+The Apple storage adapter still requires macOS compilation and device validation.
+See [recovery details](local-recovery.md) for storage paths and checks.
 
 ## Platform guides
 

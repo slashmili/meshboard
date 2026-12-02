@@ -12,6 +12,8 @@ import { CrdtDocument } from './sync/CrdtDocument'
 import { useSession } from './sync/useSession'
 import { ShareDialog } from './ShareDialog'
 import { ParticipantsDialog } from './ParticipantsDialog'
+import { SnapshotActions } from './SnapshotActions'
+import { newSessionKey } from './sync/FrameCipher'
 import { RecoveryDialog } from './RecoveryDialog'
 import { THEME_MODES, useTheme, type ThemeMode } from './useTheme'
 import { CANVAS, displayColor } from './appearance'
@@ -130,12 +132,13 @@ export function App() {
   async function downloadPdf() {
     const abort = new AbortController(); pdfAbort.current = abort
     const elements = document.getElements()
+    const exportDark = theme.dark
     const filename = pdfFilename(document.getMetadata().name ?? DEFAULT_BOARD_NAME)
     setPdfBusy(true); setPdfError('')
     try {
       const handle = await choosePdfFile(filename)
       const { exportPdf } = await import('./PdfExport')
-      const bytes = await exportPdf(elements, abort.signal)
+      const bytes = await exportPdf(elements, abort.signal, exportDark)
       await savePdf(bytes, filename, handle, abort.signal)
       pdfDialog.current?.close()
     } catch (error) {
@@ -182,6 +185,12 @@ export function App() {
           <details className="board-options" ref={optionsMenu}>
             <summary aria-label="Board options" title="Board options"><MoreHorizontal size={20} /></summary>
             <div><strong>{boardName}</strong><button onClick={editName}>Rename board</button>
+              <SnapshotActions document={document} onClose={() => optionsMenu.current?.querySelector('summary')?.focus()} onOpen={() => { board.cancelGesture(); if (optionsMenu.current) optionsMenu.current.open = false }} onImport={next => {
+                // Generate all new session material before replacing any active state.
+                const info = { room: crypto.randomUUID(), key: newSessionKey() }
+                board.resetView(); textDialog.current?.close(); setTextEdit(null); setTextValue(''); setTextError(''); setImageError('')
+                session.resume(info); setDocument(next); setRecovering(false)
+              }} />
               <button className="compact-board-action" disabled={imageBusy} onClick={() => { if (optionsMenu.current) optionsMenu.current.open = false; board.cancelGesture(); setRecovering(true) }}>Saved boards</button>
               <button className="compact-board-action" disabled={document.getElements().length === 0} onClick={() => { if (optionsMenu.current) optionsMenu.current.open = false; clearDialog.current?.showModal() }}>Clear board</button>
             </div>
@@ -315,7 +324,7 @@ export function App() {
       </dialog>
       <dialog ref={pdfDialog} className="dialog" aria-labelledby="pdf-title" onCancel={() => pdfAbort.current?.abort()}>
         <h2 id="pdf-title">Export board as PDF</h2>
-        <p>Save the current board on white paper. A4 landscape pages keep text at its original size; larger boards continue across pages from left to right, then top to bottom.</p>
+        <p>Save the current board in your current appearance. A4 landscape pages keep text at its original size; larger boards continue across pages from left to right, then top to bottom.</p>
         <p>Includes committed drawings only. Text is a high-resolution image. Nothing is uploaded.</p>
         {pdfError && <p role="alert">{pdfError}</p>}
         {pdfBusy && <p role="status">Preparing PDF…</p>}

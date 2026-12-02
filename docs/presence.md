@@ -36,13 +36,26 @@ document, undo history, snapshots, recovery state, invite links or signaling.
 Cursor colors follow the local canvas appearance; names distinguish participants
 even if the color palette hashes collide.
 
-This increment includes web name editing (Participants), a connected-participant list,
-live cursors, matching TypeScript/Kotlin fixtures, native awareness send/receive,
-and native controller participant state. Native drawing previews publish their
-last point as a cursor; rendering/editing participant names and general native
-hover/touch cursor/lifecycle integration remain pending. Apple sources are
-updated but Apple compilation/runtime, Android checks and physical-device
-acceptance have not run on this Linux host. This is not complete MES-4 acceptance.
+The web and native apps expose session-name editing and the connected-participant
+list in Participants. Desktop opens it from the connection pill beside Share;
+wide tablets have a Participants icon, while compact windows keep it in Board
+options. Names never move into Help, account settings or persisted preferences.
+Native controllers publish independently tracked hover/contact cursors and render
+remote cursor arrows with names and deterministic shared-palette colors. Android
+reports only currently admitted peers, matching desktop and Apple.
+
+Name changes publish immediately; pointer movement and drawing previews share the
+existing 50 ms coalescer. Cursor removal publishes immediately. A pointer leaving
+the canvas, touch lift/navigation, opening a modal, window/application inactivity
+or disposal clears local transient presence. Same-room retry keeps the label but
+clears the cursor; leaving or joining another room resets the label. Android
+activity and Apple application-state hooks supplement window-focus cleanup.
+Presence is drawn separately from model elements and remains excluded from
+snapshots, recovery, exports and undo history.
+
+The 2026-12-02 completion work is local and uncommitted. Apple compilation/runtime,
+packaged macOS/Windows and physical-device acceptance remain separate pending
+checks; local JVM/Compose and Android emulator evidence does not establish them.
 
 Local Linux validation used Node 22.23.4, pnpm 9.15.9 and JDK 21:
 
@@ -114,3 +127,42 @@ The exact native source was restored and rebuilt; reconciliation and encrypted
 presence then both passed. Workspace typechecks, 94 web tests, production build
 and whitespace checks also passed. Cross-platform CI on the pushed head must
 provide the Android/Apple results; these local checks do not claim those passes.
+
+## Native UI completion — 2026-12-02
+
+Prepared locally on `codex/mes-4-completion`, based on merged main `4d34658`.
+No commits, signing, pushes or deployment were performed.
+
+Passed locally on Linux with Node 22.23.4, pnpm 9.15.9 and JDK 21:
+
+- Workspace check, complete unit/compatibility suites (109 web, 73 shared protocol,
+  15 signaling, 19 Rust and nine Yjs/yrs compatibility cases), production build
+  and whitespace check.
+- Complete JVM/Compose suite: 121 passed, one opt-in actual-OS appearance check
+  skipped. Final focused Participants/UI run: four passed, covering desktop
+  connection-pill access, save/validation/cancel, live peer removal, compact menu
+  access, independent hover/rendering, settled background/foreground recovery,
+  modal cleanup and cursor coordinates after wheel panning.
+- Actual JVM/libwebrtc ↔ Chromium encrypted presence scenario: one passed with a
+  local Coturn service. Native display-name editing and an independent cursor
+  synchronize without creating CRDT elements; clearing and disconnect clean up.
+  This interoperability fixture uses an isolated development server.
+- Fresh production-preview Chromium presence suite: three passed, including the
+  compact 320 px web header and encrypted peer/creator-departure cleanup.
+- Landscape Pixel Tablet Android 15/API 35 instrumentation: parsed XML reports
+  42 passed and two opt-in harness skips, zero failures (44 total). The new
+  session-name validation/activity-recreation test also passed separately.
+  Android debug app and test APK compilation passed for the final Android source.
+
+The first broad JVM run caught a redundant wide-menu entry pushing lower actions
+out of view; the compact-only menu entry fixed it, and the complete rerun passed.
+An initial Android test compile needed the existing experimental-test API opt-in;
+its corrected focused and complete reruns passed. These were local corrections,
+not unverified CI results.
+
+Rendered native cursor and Participants captures are retained under ignored
+`packages/native/build/test-artifacts/native-presence.png`,
+`native-participants-tablet.png` and `native-participants-desktop.png`.
+Apple source/build/runtime, packaged macOS/Windows, physical tablet/pen tests and
+new hosted CI remain pending. A simulator/emulator pass is not physical-device
+acceptance. Keep MES-4 In Progress for those checks.

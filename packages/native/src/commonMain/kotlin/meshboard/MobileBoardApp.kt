@@ -48,6 +48,7 @@ fun MobileBoardApp(
     appearanceStore: AppearanceStore? = null,
     contactPressure: (PointerEvent, PointerInputChange) -> Float = { _, change -> change.pressure },
     scanner: (@Composable (QrScanEvents) -> Unit)? = null,
+    appActive: Boolean = true,
     qrImage: ((String) -> ImageBitmap)? = null,
 ) {
     val sharing = controller as? BoardController
@@ -83,20 +84,22 @@ fun MobileBoardApp(
     var copied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val density = LocalDensity.current.density.toDouble()
-    fun cancel() { selection = Selection(selection.ids); draft = null; spacePan = false; cancelled++; controller.preview(null) }
+    fun cancel() { selection = Selection(selection.ids); draft = null; spacePan = false; cancelled++; controller.preview(null); controller.cursor(null) }
     fun choose(item: Tool) { cancel(); selection = Selection(); toolName = item.name; dialog = null }
     fun open(name: String) { cancel(); dialog = name }
     fun zoom(factor: Double) { cancel(); view = view.zoomAt(Point(canvasSize.width / density / 2, canvasSize.height / density / 2), view.zoom * factor) }
 
     val inputBlocked = dialog != null || textEdit != null
     backHandler?.invoke(selection.ids.isNotEmpty() && !inputBlocked) { cancel(); selection = Selection() }
-    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val windowFocused = LocalWindowInfo.current.isWindowFocused && appActive
+    val presenceFocused by rememberUpdatedState(windowFocused)
     var wasWindowFocused by remember { mutableStateOf(windowFocused) }
     DisposableEffect(windowFocused) {
         if (wasWindowFocused && !windowFocused) { cancel(); spacePan = false }
         wasWindowFocused = windowFocused
         onDispose { }
     }
+    DisposableEffect(controller) { onDispose { controller.preview(null); controller.cursor(null) } }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     LaunchedEffect(state.elements) { selection = selection.copy(ids = selection.ids.filter { id -> state.elements.any { it.id == id } }) }
     val activeTool = if (spacePan) Tool.Hand else tool
@@ -107,6 +110,7 @@ fun MobileBoardApp(
     val colors = appearanceColors(dark)
     val canvasColors = DisplayColors.canvas(dark)
     BoardTheme(colors) {
+        if (dialog == "participants") ParticipantsDialog(state, dark, { dialog = null }, controller::setDisplayName)
         BoxWithConstraints(Modifier.fillMaxSize().background(colors.background).focusRequester(focusRequester).onPreviewKeyEvent { event ->
             if (inputBlocked) return@onPreviewKeyEvent false
             if (event.key == Key.Spacebar) { spacePan = event.type == KeyEventType.KeyDown; return@onPreviewKeyEvent true }
@@ -129,7 +133,7 @@ fun MobileBoardApp(
             val layout = tabletLayout(maxWidth.value / LocalDensity.current.fontScale, maxHeight.value)
             Column(Modifier.fillMaxSize()) {
                 TabletHeader(state.boardName, state.connectionLabel, layout == TabletLayout.Wide, sharing != null && qrImage != null, sharing != null, dark,
-                    onSession = { open("session") }, onRename = { open("rename") }, onJoin = { open("join") }, onShare = { copied = false; open("share") }, onMenu = { open("board") })
+                    onSession = { open("session") }, onRename = { open("rename") }, onJoin = { open("join") }, onShare = { copied = false; open("share") }, onMenu = { open("board") }, onParticipants = { open("participants") })
                 HorizontalDivider(color = colors.outline.copy(alpha = .5f))
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 Canvas(Modifier.fillMaxSize().clipToBounds().testTag("mobile-canvas").semantics {
@@ -186,12 +190,12 @@ fun MobileBoardApp(
                                     if (inputBlocked || outside || overError || overControl || changes.any { it.isConsumed }) suppressed = true
                                     if (suppressed) {
                                         selection = Selection(selection.ids); draft = null; pointer = null
-                                        navigating = false; controller.preview(null)
+                                        navigating = false; controller.preview(null); controller.cursor(null)
                                         suppressed = pressed.isNotEmpty()
                                         event.changes.forEach { it.consume() }; continue
                                     }
                                     if (pressed.size >= 2) {
-                                        selection = Selection(selection.ids); draft = null; pointer = null; navigating = true; controller.preview(null)
+                                        selection = Selection(selection.ids); draft = null; pointer = null; navigating = true; controller.preview(null); controller.cursor(null)
                                         val pair = pressed.take(2)
                                         if (pair.all { it.previousPressed }) {
                                             fun center(previous: Boolean): Point = Point(
@@ -211,6 +215,13 @@ fun MobileBoardApp(
                                         if (pressed.isEmpty()) navigating = false
                                         event.changes.forEach { it.consume() }; continue
                                     }
+                                    val presencePointer = stylus ?: changes.firstOrNull()
+                                    val canShowCursor = presencePointer != null && presenceFocused &&
+                                        event.type != PointerEventType.Exit &&
+                                        presencePointer.position.x >= 0 && presencePointer.position.y >= 0 &&
+                                        presencePointer.position.x < size.width && presencePointer.position.y < size.height &&
+                                        (presencePointer.type != PointerType.Touch || presencePointer.pressed) && gestureTool != Tool.Hand
+                                    controller.cursor(if (canShowCursor) view.world(Point(presencePointer!!.position.x / density, presencePointer.position.y / density)) else null)
                                     val change = changes.firstOrNull { it.id == pointer }
                                         ?: changes.firstOrNull { it.changedToDown() } ?: continue
                                     val point = Point(change.position.x / density, change.position.y / density)
@@ -283,11 +294,12 @@ fun MobileBoardApp(
                     withTransform({ scale(d, d, Offset.Zero); translate(view.x.toFloat(), view.y.toFloat()); scale(view.zoom.toFloat(), view.zoom.toFloat(), Offset.Zero) }) {
                         val displayState = selection.display(state.elements)
                         val displayed = resolveConnectors(displayState).filter { it.id != draft?.id }
-                        displayed.forEach { mobileElement(it, textMeasurer, images, dark = dark) }
+                        displayed.forEach { drawBoardElement(it, textMeasurer, images, dark = dark) }
                         if (tool == Tool.Arrow) displayed.filter { it.type == "arrow" }.flatMap { it.points }.forEach { drawCircle(hexColor(canvasColors.paper), (4/view.zoom).toFloat(), Offset(it.x.toFloat(),it.y.toFloat())); drawCircle(hexColor(canvasColors.handle), (4/view.zoom).toFloat(), Offset(it.x.toFloat(),it.y.toFloat()), style=Stroke((1/view.zoom).toFloat())) }
                         if (tool == Tool.Select) drawSelection(selection, displayed, view.zoom, dark)
-                        state.previews.forEach { mobileElement(it, textMeasurer, images, .65f, dark) }
-                        draft?.let { resolveConnector(it,displayState) }?.let { mobileElement(it, textMeasurer, images, dark = dark) }
+                        state.previews.forEach { drawBoardElement(it, textMeasurer, images, .65f, dark) }
+                        drawPeerCursors(state.participants, textMeasurer, view.zoom, dark)
+                        draft?.let { resolveConnector(it,displayState) }?.let { drawBoardElement(it, textMeasurer, images, dark = dark) }
                     }
                 }
                 if (state.elements.isEmpty() && draft == null) Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -334,13 +346,17 @@ fun MobileBoardApp(
                             when (dialog) {
                                 "board" -> {
                                     Text(state.boardName, style = MaterialTheme.typography.titleMedium)
+                                    if (sharing != null) SnapshotFileActions(sharing, origin, ::cancel, onImported = { selection = Selection(); view = View(); textEdit = null; dialog = null })
+                                    if (sharing != null) TabletMenuAction("Saved boards", "mobile-recovery") { open("recovery") }
                                     TabletMenuAction("Rename board", "mobile-rename") { open("rename") }
                                     TabletMenuAction("Session details") { open("session") }
                                     TabletMenuAction("Tool properties", "mobile-tool-properties") { open("properties") }
                                     if (tool == Tool.Select) TabletMenuAction("Objects", "mobile-objects") { open("objects") }
                                     InsertImageButton(controller, { view.world(Point(canvasSize.width / density / 2, canvasSize.height / density / 2)) }, { cancel() }, onComplete = { dialog = null }, label = "Insert image", modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))
                                     if (sharing != null) TabletMenuAction("Join another board", "mobile-join") { open("join") }
+                                    PdfExportButton(state.boardName, state.elements, dark, { cancel() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), onComplete = { dialog = null })
                                     TabletMenuAction("Settings") { open("settings") }
+                                    if (!wide) TabletMenuAction("Participants", "mobile-participants") { open("participants") }
                                     TabletMenuAction("Help", "mobile-help") { open("help") }
                                     TabletMenuAction("Clear board", "mobile-clear", state.elements.isNotEmpty()) { open("clear") }
                                     if (sharing != null && state.invite.isNotEmpty()) TabletMenuAction("Leave board") { open("leave") }
@@ -434,12 +450,13 @@ fun MobileBoardApp(
             }
         }
         textEdit?.let { editing -> TextEditor(editing, deleted = editingExisting && state.elements.none { it.id == editing.id }, onSave = { controller.put(it); textEdit = null; feedback = "Text saved" }, onDismiss = { textEdit = null }) }
+        if (dialog == "recovery" && sharing != null) SavedBoardsDialog(sharing, origin, { dialog = null }) { cancel(); selection = Selection(); textEdit = null; view = View(); dialog = null }
         if (dialog == "rename") BoardNameDialog(state.boardName, { dialog = null }, controller::rename)
         if (dialog == "clear") AlertDialog(onDismissRequest = { dialog = null }, title = { Text("Clear this board?") }, text = { Text("Remove every object${if (state.invite.isNotEmpty()) " for everyone" else ""}? You can undo this action while this session is open.") },
             confirmButton = { Button(onClick = { controller.remove(state.elements.map { it.id }); dialog = null; feedback = "Board cleared" }, modifier = Modifier.testTag("mobile-confirm-clear")) { Text("Clear board") } },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } })
         if (dialog == "help") AlertDialog(onDismissRequest = { dialog = null }, title = { Text("A little space for ideas") }, text = {
-            Text("Choose a tool, then draw with a finger or stylus. Two fingers pan and pinch to zoom; a second finger cancels the unfinished stroke. Eraser removes whole objects. Select by tapping or dragging a box, then drag to move. Use Objects for accessible selection and step movement. Arrow endpoints attach to objects.\n\nKeyboard: V/P/E/R/O/A/L/T/N/H choose tools. Space-drag pans. Cmd/Ctrl-Z undoes, Shift-Z redoes; Escape dismisses or deselects.\n\nThis board stays in memory only. Leaving or closing the final participant loses it. Invites authenticate peers; board traffic is end-to-end encrypted. Anyone with the link can read, edit and invite others.")
+            Text("Choose a tool, then draw with a finger or stylus. Two fingers pan and pinch to zoom; a second finger cancels the unfinished stroke. Eraser removes whole objects. Select by tapping or dragging a box, then drag to move. Use Objects for accessible selection and step movement. Arrow endpoints attach to objects.\n\nKeyboard: V/P/E/R/O/A/L/T/N/H choose tools. Space-drag pans. Cmd/Ctrl-Z undoes, Shift-Z redoes; Escape dismisses or deselects.\n\nThis board stays in memory unless you explicitly remember it in Saved boards or export it. Leaving or closing the final participant loses unsaved changes. Invites authenticate peers; board traffic is end-to-end encrypted. Anyone with the link can read, edit and invite others.")
         }, confirmButton = { TextButton(onClick = { dialog = null }) { Text("Back to the board") } })
         if (dialog == "join" && sharing != null) AlertDialog(onDismissRequest = { dialog = null }, title = { Text("Join another board?") }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -494,23 +511,5 @@ fun MobileBoardApp(
         if (dialog == "leave" && sharing != null) AlertDialog(onDismissRequest = { dialog = null }, title = { Text("Leave this board?") }, text = { Text("Your local copy will be discarded. Other connected participants can keep drawing. If you are the last participant, this board is lost.") },
             confirmButton = { Button(onClick = { sharing.leave(); selection = Selection(); view = View(); dialog = null }) { Text("Leave board") } },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } })
-    }
-}
-
-private fun DrawScope.mobileElement(element: BoardElement, textMeasurer: TextMeasurer, images: Map<String, ImageBitmap?>, alpha: Float = 1f, dark: Boolean = false) {
-    if (element.image != null) { drawImageElement(element, images, alpha); return }
-    if (element.text != null) { drawTextElement(element, textMeasurer, alpha, dark); return }
-    val color = displayPaint(element.color, dark).copy(alpha = alpha)
-    if (element.type == "pen" && element.points.any { it.pressure != null }) { drawPressurePen(element, color); return }
-    val a = element.points.first(); val b = element.points.last()
-    if (element.points.size == 1) { drawCircle(color, element.width.toFloat() / 2, Offset(a.x.toFloat(), a.y.toFloat())); return }
-    val style = Stroke(element.width.toFloat(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-    if (element.type == "rectangle" || element.type == "ellipse") {
-        val top = Offset(min(a.x, b.x).toFloat(), min(a.y, b.y).toFloat())
-        val size = Size(abs(b.x - a.x).toFloat(), abs(b.y - a.y).toFloat())
-        if (element.type == "rectangle") drawRect(color, top, size, style = style) else drawOval(color, top, size, style = style)
-    } else {
-        val path = Path().apply { moveTo(a.x.toFloat(), a.y.toFloat()); outline(element).drop(1).forEach { lineTo(it.x.toFloat(), it.y.toFloat()) } }
-        drawPath(path, color, style = style)
     }
 }

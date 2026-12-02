@@ -30,7 +30,7 @@ class TabletVisualTest {
                         override fun leave() {}
                     }
                     setContent { Box(Modifier.fillMaxSize()) { MobileBoardApp(controller, qrImage = { ImageBitmap(1,1) }) } }
-                    fun settings() { onNodeWithTag("mobile-more").performClick(); onNodeWithText("Settings").performClick() }
+                    fun settings() { onNodeWithTag("mobile-more").performClick(); onNodeWithText("Settings").performScrollTo().performClick() }
                     fun save(suffix: String) {
                         val file = File("build/test-artifacts/tablet-$name-$suffix.png"); file.parentFile.mkdirs()
                         ImageIO.write(onRoot().captureToImage().toAwtImage(),"png",file)

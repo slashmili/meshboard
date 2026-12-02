@@ -44,6 +44,7 @@ class JvmCrdtBoard internal constructor(clientId: Long) : CrdtBoard, AutoCloseab
     override fun metadata(): meshboard.BoardMetadata = meshboard.boardMetadata(Json.parseToJsonElement(call(13).decodeToString()))
     override fun rename(name: String) { require(meshboard.validBoardName(meshboard.trimBoardName(name))); call(14, meshboard.trimBoardName(name).encodeToByteArray()) }
     override fun initializeName(name: String) { require(meshboard.validBoardName(name)); call(15, name.encodeToByteArray()) }
+    override fun initializeSnapshot(snapshot: meshboard.BoardSnapshot) { call(16, meshboard.BoardSnapshots.encode(snapshot)) }
     override fun put(element: BoardElement) {
         val json = Wire.elementJson(element)
         Wire.element(json) // Reuse current shape/coordinate/point-count validation.

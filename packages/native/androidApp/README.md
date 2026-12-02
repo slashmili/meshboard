@@ -13,8 +13,10 @@ Android can create an invite link/QR or join a web/desktop invite. Native
 `org.webrtc` data channels carry drawings, live previews, erasing, and snapshots;
 OkHttp carries only connection metadata to signaling. TURN fallback is wired in.
 Internet/network-state permissions support sharing. Camera access is requested only after choosing **Join → Scan QR code**; microphone and storage permissions are not requested.
-The ViewModel keeps drawings through screen recreation/rotation. There is no disk
-storage: finishing the activity or process death discards the board.
+The ViewModel keeps drawings through screen recreation/rotation. Recovery is off by default: finishing the activity or process death discards the
+active in-memory board. **Board options → Saved boards** explicitly opts into
+app-private no-backup checkpoints and provides resume/delete. Opening the app
+never silently resumes a saved board. See [local recovery](../../../docs/local-recovery.md).
 
 ## Run
 

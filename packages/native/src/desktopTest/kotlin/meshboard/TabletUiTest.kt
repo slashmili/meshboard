@@ -25,7 +25,7 @@ class TabletUiTest {
     @After fun close() = board.close()
     private fun canvas() = rule.onNodeWithTag("mobile-canvas")
     private fun draw() = canvas().performTouchInput { down(Offset(350f,250f)); moveTo(Offset(450f,300f)); up() }
-    private fun settings() { rule.onNodeWithTag("mobile-more").performClick(); rule.onNodeWithText("Settings").performClick() }
+    private fun settings() { rule.onNodeWithTag("mobile-more").performClick(); rule.onNodeWithText("Settings").performScrollTo().performClick() }
     private fun toolProperties() {
         rule.onNodeWithTag("mobile-more").performClick()
         rule.onNodeWithTag("mobile-tool-properties").performScrollTo().performClick()

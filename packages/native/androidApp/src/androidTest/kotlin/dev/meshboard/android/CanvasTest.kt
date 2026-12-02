@@ -43,19 +43,24 @@ class CanvasTest {
     }
     private fun toolProperties() {
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-tool-properties").performScrollTo().performClick()
+        menuAction("mobile-tool-properties").performClick()
     }
-    private fun menuAction(tag: String): SemanticsNodeInteraction {
-        // Exercise the real scrolling menu: offscreen Android nodes have clipped
-        // zero bounds, so ScrollTo cannot locate these lower actions reliably.
-        rule.onNodeWithTag("tablet-panel-content", useUnmergedTree = true).performTouchInput {
-            down(Offset(center.x, height * .85f))
-            moveTo(Offset(center.x, height * .05f), delayMillis = 500)
-            advanceEventTime(200) // Hold before lift so no fling remains in flight.
-            up()
+    private fun menuAction(tag: String) = scrollMenuTo(rule.onNodeWithTag(tag))
+    private fun menuText(text: String) = scrollMenuTo(rule.onNodeWithText(text))
+    private fun scrollMenuTo(target: SemanticsNodeInteraction): SemanticsNodeInteraction {
+        // Added board actions can move existing controls below the viewport.
+        // Android gives clipped nodes zero bounds; reveal them with real touch input.
+        repeat(5) {
+            if (runCatching { target.assertIsDisplayed() }.isSuccess) return target
+            rule.onNodeWithTag("tablet-panel-content", useUnmergedTree = true).performTouchInput {
+                down(Offset(center.x, height * .85f))
+                moveTo(Offset(center.x, height * .05f), delayMillis = 500)
+                advanceEventTime(200)
+                up()
+            }
+            rule.mainClock.advanceTimeBy(1000)
         }
-        rule.mainClock.advanceTimeBy(1000) // Drain the rule's queued UI dispatcher.
-        return rule.onNodeWithTag(tag).assertIsDisplayed()
+        return target.assertIsDisplayed()
     }
     private fun selectionCount(value: Int) {
         toolProperties()
@@ -203,6 +208,25 @@ class CanvasTest {
         canvas().assertIsDisplayed(); count(1)
     }
 
+    @Test fun snapshotPickerCancellationKeepsDrawingAndCurrentBoard() {
+        draw(); count(1)
+        androidx.test.espresso.intent.Intents.init()
+        try {
+            val picker = androidx.test.espresso.intent.matcher.IntentMatchers.hasAction(android.content.Intent.ACTION_OPEN_DOCUMENT)
+            androidx.test.espresso.intent.Intents.intending(picker).respondWith(android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null))
+            rule.onNodeWithTag("mobile-more").performClick()
+            rule.onNodeWithTag("snapshot-actions").performScrollTo().performClick()
+            rule.onNodeWithTag("snapshot-import").performClick()
+            rule.waitUntil(5000) { androidx.test.espresso.intent.Intents.getIntents().any { it.action == android.content.Intent.ACTION_OPEN_DOCUMENT } }
+            androidx.test.espresso.intent.Intents.intended(picker)
+            rule.waitUntil(5000) { rule.onAllNodesWithText("Preparing snapshot…").fetchSemanticsNodes().isEmpty() }
+            rule.onNodeWithTag("snapshot-confirm-import").assertDoesNotExist()
+            rule.onNodeWithText("Cancel").performClick()
+            rule.onNodeWithText("Done").performClick()
+            count(1)
+        } finally { androidx.test.espresso.intent.Intents.release() }
+    }
+
     @Test fun systemShareRequiresExplicitActionAndOpensTheAndroidChooser() {
         androidx.test.espresso.intent.Intents.init()
         try {
@@ -223,7 +247,7 @@ class CanvasTest {
         rule.onNodeWithTag("mobile-app-address").assertTextContains("http://127.0.0.1:5173")
         rule.onNodeWithText("Done").performClick()
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-join").performClick()
+        menuAction("mobile-join").performClick()
         val key = "crdt"
         rule.onNodeWithTag("mobile-invite-input").performTextInput("https://example.com/#$key=invalid")
         rule.onNodeWithTag("mobile-confirm-join").performClick()
@@ -236,7 +260,7 @@ class CanvasTest {
         draw(); count(1)
         val other = "room"
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-join").performClick()
+        menuAction("mobile-join").performClick()
         rule.onNodeWithTag("mobile-invite-input").performTextInput("http://127.0.0.1:5174/#$other=12345678-1234-4234-8234-123456789abc")
         rule.onNodeWithTag("mobile-confirm-join").performClick()
         rule.waitUntil(5000) { rule.onAllNodesWithText("Paste the full encrypted invite, including its key.").fetchSemanticsNodes().isNotEmpty() }
@@ -272,7 +296,7 @@ class CanvasTest {
         val original = manager.nightMode
         fun choose(mode: String) {
             rule.onNodeWithTag("mobile-more").performClick()
-            rule.onNodeWithText("Settings").performClick()
+            menuText("Settings").performClick()
             rule.onNodeWithText(mode).performClick()
             rule.onNodeWithText("Done").performClick()
         }
@@ -310,13 +334,13 @@ class CanvasTest {
     @Test fun appearanceOverrideSurvivesActivityRecreation() {
         draw(); count(1)
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithText("Settings").performClick()
+        menuText("Settings").performClick()
         rule.onNodeWithText("Dark").performClick()
         rule.onNodeWithText("Done").performClick()
         rule.activityRule.scenario.recreate()
         count(1)
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithText("Settings").performClick()
+        menuText("Settings").performClick()
         rule.onNodeWithText("Dark").assertIsSelected()
         rule.onNodeWithText("System").performClick()
         rule.onNodeWithText("System").assertIsSelected()

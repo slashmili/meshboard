@@ -1,11 +1,14 @@
 package dev.meshboard.android
 import android.content.Context
 import android.os.Build
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.*
 import meshboard.*
 import meshboard.crypto.JvmSessionCrypto
+import meshboard.crdt.CachedCrdtBoard
 import meshboard.crdt.CrdtBoard
 import meshboard.crdt.JvmCrdtBoard
 import okhttp3.*
@@ -17,7 +20,7 @@ import java.nio.ByteBuffer
 import java.util.UUID
 import java.util.concurrent.*
 /** JNI callbacks only copy buffers/enqueue work; document and WebRTC calls use one executor. */
-class AndroidController(context: Context, private val forceRelay: Boolean = false) : BoardController, AutoCloseable {
+class AndroidController(context: Context, private val forceRelay: Boolean = false, recoveryStorage: RecoveryStorage = FileRecoveryStorage(context.noBackupFilesDir.toPath().resolve("recovery"))) : BoardController, AutoCloseable {
     private val appContext = context.applicationContext
     private val emulator = BuildConfig.DEBUG && (Build.FINGERPRINT.startsWith("generic") || Build.MODEL.contains("sdk_gphone") || Build.HARDWARE in listOf("ranchu", "goldfish"))
     private val executor = ScheduledThreadPoolExecutor(1) { r -> Thread(r, "meshboard-session").apply { isDaemon = true } }
@@ -25,12 +28,14 @@ class AndroidController(context: Context, private val forceRelay: Boolean = fals
     private val mutable = MutableStateFlow(BoardState())
     override val state = mutable.asStateFlow()
     // Reflection keeps the optional wrapper/library out of normal and release APKs.
-    private fun newCrdt(): CrdtBoard = JvmCrdtBoard()
+    private fun newCrdt(): CrdtBoard = CachedCrdtBoard(JvmCrdtBoard())
     private var crdt = newCrdt().also { it.initializeName(generateBoardName()) }
+    private val recoverySession = NativeRecoverySession(recoveryStorage, ::newCrdt, ::parseInvite) { System.currentTimeMillis() }
     private val elements get() = crdt.elements()
     private val channelLabel get() = SecureWire.CHANNEL
     private fun resetDocument() { crdt.close(); crdt = newCrdt() }
     private var awareness = YAwareness()
+    private val localPresence = LocalPresence()
     private var awarenessTask: ScheduledFuture<*>? = null
     private val previews = mutableMapOf<String, BoardElement>()
     private var factory: PeerConnectionFactory? = null
@@ -72,12 +77,41 @@ class AndroidController(context: Context, private val forceRelay: Boolean = fals
     }
     private fun later(delay: Long, action: () -> Unit) = executor.schedule({ post(action) }, delay, TimeUnit.MILLISECONDS)
     private fun report(error: String? = mutable.value.error) {
+        recoverySession.checkpoint(mutable.value.invite, crdt)
         val open = peers.values.filter { it.open }
         val history = crdt.history()
-        mutable.value = mutable.value.copy(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME, canUndo = history.first, canRedo = history.second, elements = elements, previews = previews.values.toList(), connected = open.size,
+        mutable.value = mutable.value.copy(recovery = recoverySession.state, localName = localPresence.name, boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME, canUndo = history.first, canRedo = history.second, elements = elements, previews = previews.values.toList(),
+        participants = awareness.participants().filter { peers[it.peerId]?.open == true }, connected = open.size,
         connecting = peers.size - open.size, relayed = open.count { it.relayed }, error = error)
     }
-    init { mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME) }
+    init { mutable.value = BoardState(recovery = recoverySession.state, boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME) }
+    override fun refreshSavedBoards() = post { recoverySession.refresh(); report() }
+    override fun rememberBoard(origin: String) { share(origin); post { recoverySession.remember(mutable.value.invite, crdt); report() } }
+    override fun deleteSavedBoard(id: String) = post { recoverySession.delete(id); report() }
+    override fun stopRecovery() { recoverySession.stop() }
+    override suspend fun resumeSavedBoard(id: String): Boolean = suspendCancellableCoroutine { continuation ->
+        post {
+            if (!continuation.isActive) return@post
+            var prepared: CrdtBoard? = null
+            var installed = false
+            try {
+                val (record, next) = recoverySession.prepare(id); prepared = next
+                val (base, roomId, key) = parseInvite(record.invite)
+                if (!continuation.isActive) { next.close(); return@post }
+                recoverySession.stop(); disconnect()
+                crdt.close(); crdt = next; prepared = null; installed = true; sessionKey = key
+                recoverySession.resumed(record.invite, crdt)
+                mutable.value = BoardState(invite = record.invite, recovery = recoverySession.state)
+                begin(base, roomId, true); report()
+                continuation.resume(true)
+            } catch (_: Exception) {
+                prepared?.close()
+                if (installed) report("Board restored. The connection could not start; retry from Session details.")
+                else { recoverySession.failedResume(); report() }
+                if (continuation.isActive) continuation.resume(installed)
+            }
+        }
+    }
     override fun rename(name: String) = post { local { rename(name) } }
     override fun newId() = "${System.currentTimeMillis().toString(36)}-${UUID.randomUUID()}"
     override fun put(element: BoardElement) = post { Wire.element(Wire.elementJson(element)); local { put(element) } }
@@ -103,21 +137,52 @@ class AndroidController(context: Context, private val forceRelay: Boolean = fals
         board.change()
         report(); broadcastY(YWire.sync(2, board.update(before)))
     }
+    private fun publishPresence() {
+        if (self.isNotEmpty()) broadcastY(localPresence.frame(awareness, self, pendingPreview))
+    }
+    private fun queuePresence(immediate: Boolean = false) {
+        if (immediate) { previewTask?.cancel(false); previewTask = null; publishPresence() }
+        else if (previewTask == null) previewTask = later(50) { previewTask = null; publishPresence() }
+    }
+    override fun setDisplayName(name: String) = post {
+        if (localPresence.rename(name)) { report(); queuePresence(immediate = true) }
+    }
+    override fun cursor(point: Point?) = post {
+        if (localPresence.move(point)) queuePresence(immediate = point == null)
+    }
     override fun preview(element: BoardElement?) = post {
         pendingPreview = element
-        if (element == null) {
-            previewTask?.cancel(false); previewTask = null
-            broadcastY(awareness.local(self, null))
-        } else if (previewTask == null) previewTask = later(50) {
-            previewTask = null
-            broadcastY(awareness.local(self, pendingPreview))
-        }
+        queuePresence(immediate = element == null)
     }
     override fun share(origin: String) = post { if (room.isEmpty()) { sessionKey = SecureWire.key(JvmSessionCrypto.random32()); begin(validateOrigin(origin), UUID.randomUUID().toString(), true) } }
+    override suspend fun importSnapshot(snapshot: BoardSnapshot, origin: String): Boolean {
+        if (disposed) return false
+        return suspendCancellableCoroutine { result -> post {
+            var prepared: CrdtBoard? = null
+            try {
+                if (!result.isActive) return@post
+                val base = validateOrigin(origin)
+                val key = SecureWire.key(JvmSessionCrypto.random32())
+                val id = UUID.randomUUID().toString()
+                prepared = snapshotDocument(snapshot, ::newCrdt)
+                if (!result.isActive) { prepared.close(); return@post }
+                stopRecovery()
+                disconnect()
+                crdt.close(); crdt = prepared; prepared = null
+                sessionKey = key
+                // begin owns networking errors after the validated board is installed.
+                try { begin(base, id, keepDrawing = true) } catch (_: Exception) { report(error = "The imported board is open, but its connection could not start. Retry sharing.") }
+                if (result.isActive) result.resume(true)
+            } catch (_: Exception) {
+                prepared?.close()
+                if (result.isActive) result.resume(false)
+            }
+        } }
+    }
     override fun validInvite(invite: String): Boolean = try { parseInvite(invite); true } catch (_: Exception) { false }
-    override fun join(invite: String) = post { val (base, id, key) = parseInvite(invite); sessionKey = key; begin(base, id, false) }
+    override fun join(invite: String) = post { val (base, id, key) = parseInvite(invite); recoverySession.stop(); sessionKey = key; begin(base, id, false) }
     override fun retry() = post { if (room.isNotEmpty()) begin(origin, room, true) }
-    override fun leave() = post { disconnect(); room = ""; sessionKey = ""; resetDocument(); crdt.initializeName(generateBoardName()); mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME) }
+    override fun leave() = post { recoverySession.stop(); disconnect(); localPresence.reset(); room = ""; sessionKey = ""; resetDocument(); crdt.initializeName(generateBoardName()); mutable.value = BoardState(recovery = recoverySession.state, boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME) }
     // Keep the canonical invite unchanged. Only debug emulator network destinations use its host alias.
     private fun destination(url: String): String {
         if (!emulator) return url
@@ -125,18 +190,19 @@ class AndroidController(context: Context, private val forceRelay: Boolean = fals
         return if (uri.host in listOf("127.0.0.1", "localhost")) URI(uri.scheme, null, "10.0.2.2", uri.port, uri.path, uri.query, null).toString() else url
     }
     private fun begin(base: String, id: String, keepDrawing: Boolean) {
+        if (room != id && (!keepDrawing || room.isNotEmpty())) localPresence.reset()
         disconnect(); if (!keepDrawing) resetDocument()
         origin = base; room = id
-        self = UUID.randomUUID().toString(); awareness = YAwareness(); awareness.local(self, null)
+        self = UUID.randomUUID().toString(); awareness = YAwareness(); localPresence.frame(awareness, self, null)
         fun tick() {
             broadcastY(YWire.sync(0, crdt.stateVector()))
             awareness.expire()?.let(::broadcastY)
             previews.clear(); previews.putAll(awareness.previews()); report()
-            broadcastY(awareness.local(self, pendingPreview))
+            publishPresence()
             awarenessTask = later(10_000) { tick() }
         }
         awarenessTask = later(10_000) { tick() }
-        mutable.value = BoardState(boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME, elements = elements, canUndo = crdt.history().first, canRedo = crdt.history().second, invite = "$origin/#crdt=$room&key=$sessionKey")
+        mutable.value = BoardState(recovery = recoverySession.state, localName = localPresence.name, boardName = crdt.metadata().name ?: DEFAULT_BOARD_NAME, elements = elements, canUndo = crdt.history().first, canRedo = crdt.history().second, invite = "$origin/#crdt=$room&key=$sessionKey")
         val current = generation
         http.newCall(Request.Builder().url(destination("$base/api/rtc-config")).build()).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = post { if (current == generation) report("Could not load connection settings. Check the app address and retry.") }
@@ -438,6 +504,7 @@ class AndroidController(context: Context, private val forceRelay: Boolean = fals
         awareness.expire(id)?.let(::broadcastY); previews.clear(); previews.putAll(awareness.previews()); report()
     }
     private fun disconnect() {
+        localPresence.clear()
         generation++; reconnect?.cancel(false); previewTask?.cancel(false); previewTask = null
         awarenessTask?.cancel(false); awarenessTask = null; pendingPreview = null
         desired.clear(); attempts.clear(); peers.keys.toList().forEach(::drop)

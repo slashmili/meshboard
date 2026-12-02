@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -19,6 +20,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -58,8 +60,13 @@ fun MeshboardApp(controller: BoardController, defaultOrigin: String = "http://12
     val focus = remember { FocusRequester() }
     val density = LocalDensity.current.density
     val clipboard = LocalClipboardManager.current
-    fun cancel() { selection = Selection(); draft = null; cancelled++; controller.preview(null) }
+    fun cancel() { selection = Selection(); draft = null; cancelled++; controller.preview(null); controller.cursor(null) }
     fun zoom(factor: Double) { cancel(); view = view.zoomAt(Point(canvasSize.width / density / 2.0, canvasSize.height / density / 2.0), view.zoom * factor) }
+
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val presenceFocused by rememberUpdatedState(windowFocused)
+    DisposableEffect(windowFocused) { if (!windowFocused) { cancel(); space = false }; onDispose { } }
+    DisposableEffect(controller) { onDispose { controller.preview(null); controller.cursor(null) } }
 
     val store = remember(appearanceStore) { appearanceStore ?: MemoryAppearanceStore() }
     var appearance by rememberAppearance(store)
@@ -67,6 +74,8 @@ fun MeshboardApp(controller: BoardController, defaultOrigin: String = "http://12
     val colors = appearanceColors(dark)
     val canvasColors = DisplayColors.canvas(dark)
     BoardTheme(colors) {
+        if (dialog == "participants") ParticipantsDialog(state, dark, { dialog = null }, controller::setDisplayName)
+        if (dialog == "recovery") SavedBoardsDialog(controller, origin, { dialog = null }) { cancel(); selection = Selection(); textEdit = null; view = View(); dialog = null }
         if (dialog == "rename") BoardNameDialog(state.boardName, { dialog = null }, controller::rename)
         Column(Modifier.fillMaxSize().background(colors.background).onPreviewKeyEvent { event ->
             if (dialog != null || textEdit != null || event.isAltPressed) return@onPreviewKeyEvent false
@@ -87,7 +96,7 @@ fun MeshboardApp(controller: BoardController, defaultOrigin: String = "http://12
                 VerticalDivider(Modifier.height(28.dp))
                 Column(Modifier.widthIn(max = 240.dp).clickable(onClickLabel = "Rename board") { cancel(); dialog = "rename" }) { Text(state.boardName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 13.sp, fontWeight = FontWeight.Medium); Text("Desktop · a space for ideas", color = colors.onSurfaceVariant, fontSize = 10.sp) }
                 Spacer(Modifier.weight(1f))
-                Surface(shape = RoundedCornerShape(30.dp), color = colors.primaryContainer, border = BorderStroke(1.dp, colors.outline)) { Text(state.connectionLabel, Modifier.padding(10.dp, 7.dp).testTag("connection-status"), fontSize = 11.sp, color = colors.primary) }
+                Surface(onClick = { cancel(); dialog = "participants" }, modifier = Modifier.semantics { contentDescription = "Participants" }.testTag("desktop-participants"), shape = RoundedCornerShape(30.dp), color = colors.primaryContainer, border = BorderStroke(1.dp, colors.outline)) { Text(state.connectionLabel, Modifier.padding(10.dp, 7.dp).testTag("connection-status"), fontSize = 11.sp, color = colors.primary) }
                 TextButton(onClick = { cancel(); dialog = "join" }) { Text("Join", fontSize = 12.sp) }
                 Button(onClick = { cancel(); copied = false; dialog = "share" }, shape = RoundedCornerShape(8.dp)) { Text("Share", fontSize = 12.sp) }
                 TextButton(onClick = { cancel(); dialog = "appearance" }) { Text("Appearance", fontSize = 12.sp) }
@@ -95,7 +104,7 @@ fun MeshboardApp(controller: BoardController, defaultOrigin: String = "http://12
             }
             HorizontalDivider(color = colors.outline)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                Canvas(Modifier.fillMaxSize().testTag("drawing-canvas").semantics { contentDescription = "Drawing canvas" }
+                Canvas(Modifier.fillMaxSize().clipToBounds().testTag("drawing-canvas").semantics { contentDescription = "Drawing canvas" }
                     .onSizeChanged { canvasSize = Size(it.width.toFloat(), it.height.toFloat()) }
                     .focusRequester(focus).focusable()
                     .pointerHoverIcon(if (tool == Tool.Hand || space) PointerIcon.Hand else PointerIcon.Crosshair)
@@ -105,6 +114,7 @@ fun MeshboardApp(controller: BoardController, defaultOrigin: String = "http://12
                         val p = Point(change.position.x / density.toDouble(), change.position.y / density.toDouble())
                         if (event.keyboardModifiers.isCtrlPressed || event.keyboardModifiers.isMetaPressed) view = view.zoomAt(p, view.zoom * exp(-change.scrollDelta.y * .12))
                         else view = view.copy(x = view.x - change.scrollDelta.x * 32, y = view.y - change.scrollDelta.y * 32)
+                        controller.cursor(if (presenceFocused && tool != Tool.Hand && !space) view.world(p) else null)
                         change.consume()
                     }
                     .pointerInput(tool, color, width, cancelled) {
@@ -121,6 +131,10 @@ fun MeshboardApp(controller: BoardController, defaultOrigin: String = "http://12
                                     val change = event.changes.firstOrNull() ?: continue
                                     val p = Point(change.position.x / density.toDouble(), change.position.y / density.toDouble())
                                     val world = view.world(p)
+                                    val showCursor = presenceFocused && dialog == null && textEdit == null && event.type != PointerEventType.Exit &&
+                                        change.position.x >= 0 && change.position.y >= 0 && change.position.x < size.width && change.position.y < size.height &&
+                                        (change.type != PointerType.Touch || change.pressed) && !space && !event.buttons.isTertiaryPressed && tool != Tool.Hand
+                                    controller.cursor(if (showCursor) world else null)
                                     if (change.pressed && !change.previousPressed) {
                                         pressureInput = StrokePressure(change.type)
                                         focus.requestFocus()
@@ -194,11 +208,12 @@ fun MeshboardApp(controller: BoardController, defaultOrigin: String = "http://12
                     }) {
                         val displayState = selection.display(state.elements)
                         val displayed = resolveConnectors(displayState).filter { it.id != draft?.id }
-                        displayed.forEach { drawElement(it, textMeasurer, images, dark = dark) }
+                        displayed.forEach { drawBoardElement(it, textMeasurer, images, dark = dark) }
                         if (tool == Tool.Arrow) displayed.filter { it.type == "arrow" }.flatMap { it.points }.forEach { drawCircle(hexColor(canvasColors.paper), (4/view.zoom).toFloat(), Offset(it.x.toFloat(),it.y.toFloat())); drawCircle(hexColor(canvasColors.handle), (4/view.zoom).toFloat(), Offset(it.x.toFloat(),it.y.toFloat()), style=Stroke((1/view.zoom).toFloat())) }
                         if (tool == Tool.Select) drawSelection(selection, displayed, view.zoom, dark)
-                        state.previews.mapNotNull { resolveConnector(it,state.elements) }.filter { preview -> state.elements.none { it.id == preview.id } }.forEach { drawElement(it, textMeasurer, images, .65f, dark) }
-                        draft?.let { resolveConnector(it,displayState) }?.let { drawElement(it, textMeasurer, images, dark = dark) }
+                        drawPeerCursors(state.participants, textMeasurer, view.zoom, dark)
+                        state.previews.mapNotNull { resolveConnector(it,state.elements) }.filter { preview -> state.elements.none { it.id == preview.id } }.forEach { drawBoardElement(it, textMeasurer, images, .65f, dark) }
+                        draft?.let { resolveConnector(it,displayState) }?.let { drawBoardElement(it, textMeasurer, images, dark = dark) }
                     }
                 }
                 if (state.elements.isEmpty() && draft == null && state.previews.isEmpty()) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -242,6 +257,9 @@ fun MeshboardApp(controller: BoardController, defaultOrigin: String = "http://12
                 }
                 Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).background(colors.surface, RoundedCornerShape(10.dp))) {
                     InsertImageButton(controller, { view.world(Point(canvasSize.width / density / 2.0, canvasSize.height / density / 2.0)) }, ::cancel)
+                    SnapshotFileActions(controller, origin, ::cancel, onImported = { cancel(); view = View(); textEdit = null })
+                    TextButton(onClick = { cancel(); dialog = "recovery" }) { Text("Saved boards") }
+                    PdfExportButton(state.boardName, state.elements, dark, ::cancel)
                     TextButton(onClick = { cancel(); controller.undo() }, enabled = state.canUndo, modifier = Modifier.testTag("undo")) { Text("Undo") }
                     TextButton(onClick = { cancel(); controller.redo() }, enabled = state.canRedo, modifier = Modifier.testTag("redo")) { Text("Redo") }
                 }
@@ -292,21 +310,4 @@ fun MeshboardApp(controller: BoardController, defaultOrigin: String = "http://12
             "help" -> AlertDialog(onDismissRequest = { dialog = null }, title = { Text("A few handy shortcuts") }, text = { Text("V select · P pen · E eraser · R rectangle · O ellipse · L line · A arrow · T text · N note · H pan\n\nSelect: click an object or drag a box around several, then drag to move. Shift-click toggles objects.\n\nDrag to draw. The eraser removes whole objects. Arrow endpoints attach to objects; drag an endpoint with Arrow to reconnect or detach. Deleting a target hides its connectors until restored. Hold Shift for squares, circles, or snapped lines. Hold Space and drag to pan; scroll to pan, Ctrl/⌘ + scroll to zoom. Escape cancels a draft.\n\nUse Share to create an invite or Join to paste one. Drawing lives only in participant memory. Invites authenticate peers and board traffic is end-to-end encrypted. Anyone with the link can read and edit the board.", fontSize = 13.sp) }, confirmButton = { TextButton(onClick = { dialog = null }) { Text("Back to the board") } })
         }
     }
-}
-
-private fun DrawScope.drawElement(element: BoardElement, textMeasurer: TextMeasurer, images: Map<String, ImageBitmap?>, alpha: Float = 1f, dark: Boolean = false) {
-    if (element.image != null) { drawImageElement(element, images, alpha); return }
-    if (element.text != null) { drawTextElement(element, textMeasurer, alpha, dark); return }
-    val color = displayPaint(element.color, dark).copy(alpha = alpha)
-    if (element.type == "pen" && element.points.any { it.pressure != null }) { drawPressurePen(element, color); return }
-    val points = element.points
-    if (points.size == 1) { drawCircle(color, element.width.toFloat() / 2, points.first().offset()); return }
-    val path = Path().apply { val start = points.first(); moveTo(start.x.toFloat(), start.y.toFloat()); outline(element).drop(1).forEach { lineTo(it.x.toFloat(), it.y.toFloat()) } }
-    if (element.type == "rectangle" || element.type == "ellipse") {
-        val a = points.first(); val b = points.last()
-        val top = Offset(min(a.x, b.x).toFloat(), min(a.y, b.y).toFloat())
-        val size = Size(abs(a.x - b.x).toFloat(), abs(a.y - b.y).toFloat())
-        if (element.type == "rectangle") drawRect(color, top, size, style = Stroke(element.width.toFloat()))
-        else drawOval(color, top, size, style = Stroke(element.width.toFloat()))
-    } else drawPath(path, color, style = Stroke(element.width.toFloat(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 }

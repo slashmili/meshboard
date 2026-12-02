@@ -1,5 +1,5 @@
 import { expect, test } from './server-fixtures'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { drawPressure } from '../interop/pressure'
@@ -76,8 +76,8 @@ test('downloads a board-only PDF; cancellation and write failures preserve drawi
   await expect(drawing(page)).toHaveCount(1)
 })
 
-test('exports all element types, embedded image, Unicode, pressure and multiple pages locally', async ({ page }, info) => {
-  await page.addInitScript(() => { Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true }) })
+for (const dark of [false, true]) test(`exports all element types, embedded image, Unicode, pressure and multiple pages locally (${dark ? 'dark' : 'light'})`, async ({ page }, info) => {
+  await page.addInitScript(dark => { Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true }); localStorage.setItem('meshboard.theme', dark ? 'dark' : 'light') }, dark)
   await page.goto('/#crdt=12345678-1234-4234-8234-123456789abc&key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
   await expect(page.getByRole('img', { name: 'Drawing canvas' })).toBeVisible()
   const drag = async (label: string, from: [number, number], to: [number, number]) => {
@@ -130,4 +130,75 @@ test('exports all element types, embedded image, Unicode, pressure and multiple 
   expect(bytes.includes(Buffer.from('12345678-1234-4234-8234-123456789abc'))).toBe(false)
   expect(bytes.includes(Buffer.from('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'))).toBe(false)
   await expect(drawing(page)).toHaveCount(9)
+})
+
+
+async function downloadThemePdf(page: import('@playwright/test').Page, path: string, dark: boolean) {
+  await page.getByRole('button', { name: 'Export PDF', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Export board as PDF' })).toContainText('current appearance')
+  const downloaded = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save PDF', exact: true }).click()
+  await (await downloaded).saveAs(path)
+  const pdf = await PDFDocument.load(await readFile(path))
+  const images = pdf.context.enumerateIndirectObjects().map(([, object]) => object).filter((object): object is PDFRawStream => object instanceof PDFRawStream && object.dict.get(PDFName.of('Subtype'))?.toString() === '/Image')
+  expect(images).toHaveLength(1)
+  const pixels = await page.evaluate(async ({ bytes, dark }) => {
+    const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' }))
+    const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height
+    const context = canvas.getContext('2d')!
+    context.drawImage(image, 0, 0); image.close()
+    const paper = Array.from(context.getImageData(canvas.width - 10, canvas.height - 10, 1, 1).data).slice(0, 3)
+    const data = context.getImageData(0, 0, 300, 240).data
+    let chosen = [data[0], data[1], data[2]]
+    for (let i = 0; i < data.length; i += 4) {
+      const color = [data[i], data[i + 1], data[i + 2]]
+      if ((color.reduce((a, b) => a + b) > chosen.reduce((a, b) => a + b)) === dark) chosen = color
+    }
+    return { paper, ink: chosen }
+  }, { bytes: Array.from(images[0].getContents()), dark })
+  const paper = dark ? [22, 27, 23] : [248, 249, 246]
+  const ink = dark ? [196, 214, 209] : [41, 59, 54]
+  pixels.paper.forEach((value, i) => expect(Math.abs(value - paper[i])).toBeLessThan(5))
+  pixels.ink.forEach((value, i) => expect(Math.abs(value - ink[i])).toBeLessThan(14))
+  return pdf
+}
+
+for (const mode of ['light', 'dark', 'system-light', 'system-dark'] as const) test(`PDF uses the exporting participant's ${mode} appearance`, async ({ page }, info) => {
+  await page.addInitScript(mode => {
+    Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true })
+    if (!mode.startsWith('system')) localStorage.setItem('meshboard.theme', mode)
+  }, mode)
+  const dark = mode.endsWith('dark')
+  // Explicit choices override the opposite OS preference; System resolves it.
+  await page.emulateMedia({ colorScheme: mode.startsWith('system') ? (dark ? 'dark' : 'light') : (dark ? 'light' : 'dark') })
+  await page.goto('/')
+  await expect(page.getByRole('img', { name: 'Drawing canvas' })).toBeVisible()
+  await page.mouse.move(450, 350); await page.mouse.down(); await page.mouse.move(560, 420, { steps: 6 }); await page.mouse.up()
+  const before = await drawing(page).first().getAttribute('points')
+  await downloadThemePdf(page, info.outputPath(`${mode}.pdf`), dark)
+  await expect(drawing(page)).toHaveCount(1)
+  expect(await drawing(page).first().getAttribute('points')).toBe(before)
+  await expect(page.getByRole('button', { name: 'Redo', exact: true })).toBeDisabled()
+})
+
+test('collaborators export different local appearances without changing their shared board', async ({ page, browser }, info) => {
+  await page.addInitScript(() => { Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true }) })
+  await page.emulateMedia({ colorScheme: 'light' }); await page.goto('/')
+  await page.getByRole('button', { name: 'Share board', exact: true }).click()
+  const invite = await page.getByLabel('Board invite', { exact: true }).inputValue()
+  await page.getByRole('button', { name: 'Close sharing' }).click()
+  const context = await browser.newContext({ colorScheme: 'dark' })
+  try {
+    await context.addInitScript(() => { Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true }) })
+    const peer = await context.newPage(); await peer.goto(invite)
+    await expect(page.getByTestId('connection-status')).toContainText('1 peer', { timeout: 25000 })
+    await page.mouse.move(450, 350); await page.mouse.down(); await page.mouse.move(560, 420, { steps: 6 }); await page.mouse.up()
+    await expect(drawing(peer)).toHaveCount(1)
+    await downloadThemePdf(page, info.outputPath('collaborator-light.pdf'), false)
+    await downloadThemePdf(peer, info.outputPath('collaborator-dark.pdf'), true)
+    await expect(drawing(page).first()).toHaveAttribute('stroke', '#293b36')
+    await expect(drawing(peer).first()).toHaveAttribute('stroke', '#c4d6d1')
+    await expect(drawing(page)).toHaveCount(1)
+    await expect(drawing(peer)).toHaveCount(1)
+  } finally { await context.close() }
 })

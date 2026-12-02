@@ -154,7 +154,7 @@ class AppTest {
         }
         rule.runOnIdle { assertTrue(controller.state.value.elements.isEmpty()) }
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-help").performClick()
+        rule.onNodeWithTag("mobile-help").performScrollTo().performClick()
         rule.onNodeWithText("Back to the board").assertExists()
         rule.onNodeWithTag("mobile-canvas").performTouchInput {
             down(Offset(100f, 100f)); moveTo(Offset(150f, 120f)); up()
@@ -268,11 +268,11 @@ class AppTest {
         }
         rule.runOnIdle { assertEquals(1, controller.state.value.elements.size) }
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-clear").performClick()
+        rule.onNodeWithTag("mobile-clear").performScrollTo().performClick()
         rule.onNodeWithText("Cancel").performClick()
         rule.runOnIdle { assertEquals(1, controller.state.value.elements.size) }
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-clear").performClick()
+        rule.onNodeWithTag("mobile-clear").performScrollTo().performClick()
         rule.onNodeWithTag("mobile-confirm-clear").performClick()
         rule.runOnIdle { assertTrue(controller.state.value.elements.isEmpty()) }
     }
@@ -424,7 +424,7 @@ class AppTest {
         val controller = localBoard { "theme-stroke" }; val store = MemoryAppearanceStore()
         rule.setContent { Box(Modifier.requiredSize(1024.dp, 768.dp)) { MobileBoardApp(controller, appearanceStore = store) } }
         rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithText("Settings").performScrollTo().performClick()
         rule.onNodeWithText("Dark").performClick()
         rule.onNodeWithText("Dark").assertIsSelected()
         rule.onNodeWithText("Done").performClick()

@@ -40,8 +40,7 @@ class QrScannerTest {
         instrumentation.uiAutomation.grantRuntimePermission(rule.activity.packageName, Manifest.permission.CAMERA)
         val canvas = rule.onNodeWithTag("mobile-canvas")
         canvas.performTouchInput { swipe(Offset(300f,200f),Offset(500f,300f),300) }
-        rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-join").performClick()
+        rule.onNodeWithTag("mobile-header-join").assertIsDisplayed().performClick()
         rule.onNodeWithTag("mobile-scan-qr").performScrollTo().performClick()
         rule.onNodeWithText("Scan a board QR code").assertIsDisplayed()
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
@@ -50,8 +49,7 @@ class QrScannerTest {
         rule.onNodeWithTag("mobile-invite-input").assertIsDisplayed()
         rule.onNodeWithText("Cancel", useUnmergedTree = true).performClick()
         assertEquals("1 objects", canvas.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
-        rule.onNodeWithTag("mobile-more").performClick()
-        rule.onNodeWithTag("mobile-join").performClick()
+        rule.onNodeWithTag("mobile-header-join").assertIsDisplayed().performClick()
         rule.onNodeWithTag("mobile-scan-qr").performScrollTo().performClick()
         rule.activityRule.scenario.recreate()
         rule.waitUntil(5000) { runCatching { canvas.fetchSemanticsNode().config[SemanticsProperties.StateDescription] == "1 objects" }.getOrDefault(false) }

@@ -7,6 +7,8 @@ interface CrdtBoard {
     fun metadata(): meshboard.BoardMetadata = meshboard.BoardMetadata()
     fun rename(name: String) { error("This document does not support board names") }
     fun initializeName(name: String) { error("This document does not support board names") }
+    /** Bulk initialize a fresh replica; one atomic validation, no imported undo. */
+    fun initializeSnapshot(snapshot: meshboard.BoardSnapshot) { error("This document does not support snapshot initialization") }
     fun put(element: BoardElement)
     fun remove(id: String)
     fun removeAll(ids: List<String>) { ids.forEach(::remove) }
