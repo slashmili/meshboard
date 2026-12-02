@@ -28,6 +28,7 @@ internal class InteropCrdtTrace(private val board: CrdtBoard) : CrdtBoard by boa
         }
     }
     override fun apply(update: ByteArray) = record("apply", update.size) { board.apply(update) }
+    override fun initializeSnapshot(snapshot: BoardSnapshot) = record("import") { board.initializeSnapshot(snapshot) }
     override fun put(element: BoardElement) = record("put") { board.put(element) }
     override fun remove(id: String) = record("remove") { board.remove(id) }
     override fun removeAll(ids: List<String>) = record("removeAll") { board.removeAll(ids) }

@@ -24,6 +24,19 @@ class JvmCrdtBoardTest {
         } }
     }
 
+    @Test fun snapshotInitializationIsAtomicAndHasNoUndoHistory() {
+        JvmCrdtBoard().use { board ->
+            val snapshot = meshboard.BoardSnapshot("Portable Board", listOf(stroke))
+            board.initializeSnapshot(snapshot)
+            assertEquals(snapshot.name, board.metadata().name)
+            assertEquals(snapshot.elements, board.elements())
+            assertEquals(false to false, board.history())
+            assertFails { board.initializeSnapshot(snapshot.copy(name = "Replacement")) }
+            assertEquals(snapshot.name, board.metadata().name)
+            JvmCrdtBoard().use { peer -> peer.apply(board.update()); assertEquals(board.elements(), peer.elements()) }
+        }
+    }
+
     @Test fun groupMovesAreAtomicAndDoNotResurrectDeletedObjects() {
         JvmCrdtBoard().use { a -> JvmCrdtBoard().use { b ->
             a.put(stroke.copy(points = listOf(Point(1.0,2.0,0.5))))
@@ -71,6 +84,19 @@ class JvmCrdtBoardTest {
         assertFailsWith<IllegalArgumentException> { CrdtJni.call(handle, 4, byteArrayOf()) }
         assertFailsWith<IllegalArgumentException> { CrdtJni.call(handle, 7, byteArrayOf()) }
         assertFailsWith<IllegalArgumentException> { CrdtJni.create(0) }
+    }
+
+    @Test fun rawSnapshotBridgeRejectsMalformedDuplicateAndOversizedInputAtomically() {
+        val handle = CrdtJni.create(-1)
+        try {
+            val duplicate = """{"format":"meshboard","version":1,"name":"Duplicates","elements":[${Wire.elementJson(stroke)},${Wire.elementJson(stroke)}]}""".encodeToByteArray()
+            for (input in listOf("{}".encodeToByteArray(), duplicate, ByteArray(meshboard.BoardSnapshots.MAX_BYTES + 1))) {
+                assertFailsWith<IllegalArgumentException> { CrdtJni.call(handle, 16, input) }
+                assertContentEquals(byteArrayOf(0), CrdtJni.call(handle, 4, byteArrayOf()))
+                assertEquals("{}", CrdtJni.call(handle, 13, byteArrayOf()).decodeToString())
+                assertEquals(kotlinx.serialization.json.Json.parseToJsonElement("""{"undo":false,"redo":false}"""), kotlinx.serialization.json.Json.parseToJsonElement(CrdtJni.call(handle, 12, byteArrayOf()).decodeToString()))
+            }
+        } finally { CrdtJni.call(handle, 7, byteArrayOf()) }
     }
 
     @Test fun invalidBinaryAndOversizedInputAreRejected() {

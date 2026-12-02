@@ -77,7 +77,7 @@ private fun TabletSurface(modifier: Modifier = Modifier, content: @Composable ()
 }
 
 @Composable
-internal fun TabletHeader(title: String, status: String, wide: Boolean, sharing: Boolean, joining: Boolean, dark: Boolean, onSession: () -> Unit, onRename: () -> Unit, onJoin: () -> Unit, onShare: () -> Unit, onMenu: () -> Unit) {
+internal fun TabletHeader(title: String, status: String, wide: Boolean, sharing: Boolean, joining: Boolean, dark: Boolean, onSession: () -> Unit, onRename: () -> Unit, onJoin: () -> Unit, onShare: () -> Unit, onMenu: () -> Unit, onParticipants: () -> Unit = onSession) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).background(colors.surface).padding(horizontal = 12.dp).testTag("mobile-header").semantics { isTraversalGroup = true; traversalIndex = 0f },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -86,7 +86,7 @@ internal fun TabletHeader(title: String, status: String, wide: Boolean, sharing:
             Text(title, Modifier.testTag("mobile-board-name"), color = colors.primary, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(status, Modifier.testTag("mobile-connection-status"), color = colors.onSurfaceVariant, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (wide) HeaderAction("Session details", false, "mobile-session", onSession)
+        if (wide) IconButton(onParticipants, Modifier.tabletFocus().size(48.dp).testTag("mobile-participants").semantics { contentDescription = "Participants" }) { TabletIcon("participants", colors.onSurface) }
         if (joining) HeaderAction("Join", true, "mobile-header-join", onJoin,
             container = if (dark) Color(0xff263f61) else Color(0xffdeebff),
             content = if (dark) Color(0xffcee2ff) else Color(0xff214b83))
@@ -209,7 +209,10 @@ internal fun TabletMenuAction(label: String, tag: String = "", enabled: Boolean 
 @Composable
 internal fun TabletSheet(name: String, wide: Boolean, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .25f)).clickable(onClickLabel = "Close panel", onClick = dismiss).testTag("tablet-scrim")) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Keep dismissal beside the panel; a clickable ancestor merges its
+            // scroll semantics and makes lower menu actions unreachable to accessibility.
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .25f)).clickable(onClickLabel = "Close panel", onClick = dismiss).testTag("tablet-scrim"))
             Surface(Modifier.align(if (wide) Alignment.Center else Alignment.BottomCenter).padding(16.dp).widthIn(max = if (wide) 320.dp else 680.dp).fillMaxWidth().heightIn(max = maxHeight * .6f)
                 .pointerInput(Unit) { detectTapGestures(onTap = {}) }.testTag("tablet-panel-$name"),
                 color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
@@ -235,6 +238,12 @@ private fun TabletIcon(name: String, color: Color) {
             drawPath(path, color, style = Stroke(2 * scale, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         when(name) {
+            "participants" -> {
+                drawCircle(color, 6 * scale, Offset(19 * scale, 16 * scale), style = Stroke(2 * scale))
+                drawArc(color, 180f, 180f, false, Offset(8 * scale, 25 * scale), androidx.compose.ui.geometry.Size(23 * scale, 20 * scale), style = Stroke(2 * scale))
+                drawCircle(color, 5 * scale, Offset(35 * scale, 19 * scale), style = Stroke(2 * scale))
+                line(33f,29f,39f,31f,41f,37f)
+            }
             "select" -> line(15f,11f,15f,34f,21f,28f,27f,37f,32f,34f,26f,25f,35f,25f,15f,11f)
             "pen" -> { line(13f,35f,16f,26f,32f,10f,39f,17f,23f,33f,13f,35f); line(16f,26f,23f,33f) }
             "eraser" -> { line(11f,28f,27f,12f,39f,24f,25f,38f,20f,38f,11f,28f); line(19f,20f,31f,32f); line(25f,38f,40f,38f) }

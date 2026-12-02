@@ -2,6 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key><string>dev.meshboard.snapshot</string>
+            <key>UTTypeDescription</key><string>Meshboard board snapshot</string>
+            <key>UTTypeConformsTo</key><array><string>public.json</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key><array><string>meshboard</string></array>
+                <key>public.mime-type</key><string>application/vnd.meshboard+json</string>
+            </dict>
+        </dict>
+    </array>
     <key>NSCameraUsageDescription</key>
     <string>Scan a Meshboard invitation QR code to join a board. Camera images are processed only on this iPad and are not saved or shared.</string>
     <key>NSLocalNetworkUsageDescription</key>

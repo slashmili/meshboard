@@ -123,6 +123,30 @@ pub fn call(handle: i64, operation: i32, input: &[u8]) -> Result<Vec<u8>, String
                 .map_err(|e| e.to_string())?;
                 Vec::new()
             }
+            16 => {
+                // The portable snapshot envelope has its own smaller file-size limit.
+                const MAX_SNAPSHOT_BYTES: usize = 2 * 1024 * 1024;
+                if input.len() > MAX_SNAPSHOT_BYTES {
+                    return Err("Snapshot exceeds the 2 MiB file limit".into());
+                }
+                #[derive(serde::Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Snapshot {
+                    format: String,
+                    version: u32,
+                    name: String,
+                    elements: Vec<serde_json::Value>,
+                }
+                let snapshot: Snapshot =
+                    serde_json::from_slice(input).map_err(|e| e.to_string())?;
+                if snapshot.format != "meshboard" || snapshot.version != 1 {
+                    return Err("Unsupported snapshot format or version".into());
+                }
+                board
+                    .initialize_snapshot(&snapshot.name, &snapshot.elements)
+                    .map_err(|e| e.to_string())?;
+                Vec::new()
+            }
             _ => return Err("Unknown CRDT operation".into()),
         }
     };

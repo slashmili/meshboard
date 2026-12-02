@@ -66,8 +66,10 @@ positive major number; the current app version remains `0.1.0`.
 
 Use **Share → Create invite** to include your local drawing in a new shared board.
 Use **Join** to paste an invite from either desktop or web. Both can create a session;
-neither holds special host privileges. Leave discards this window's copy. Closing
-the final participant loses the board. No automatic save or export exists yet.
+neither holds special host privileges. Leave discards this window's copy. Closing the final participant loses the board unless a participant exported it
+or explicitly enabled local recovery. **Saved boards** in the canvas actions
+offers opt-in save, explicit resume and deletion; recovery is off by default.
+See [local recovery](../../docs/local-recovery.md) for storage/privacy details.
 
 The default app address is `http://127.0.0.1:5173`. It works only on this computer.
 For other devices, use a reachable HTTPS app origin with WSS signaling and a TURN

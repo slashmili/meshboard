@@ -42,4 +42,18 @@ class PresenceTest {
         assertEquals(1L, frame.uint()); remote.receive(frame.bytes()); frame.end()
         assertEquals(listOf(PeerPresence("native", "Native guest", Point(2.0, 3.0))), remote.participants())
     }
+    @Test fun localPresenceIsBoundedTransientAndResetSeparatelyFromDocumentHistory() {
+        val local = LocalPresence()
+        assertTrue(local.rename("  Native 🌿  "))
+        assertEquals("Native 🌿", local.name)
+        assertFalse(local.rename("\ud800")); assertFalse(local.rename("x".repeat(33)))
+        assertTrue(local.move(Point(20.0, 30.0)))
+        assertFalse(local.move(Point(20.0, 30.0)))
+        local.move(Point(Double.NaN, 0.0)); assertNull(local.cursor)
+        local.move(Point(1.0, 2.0)); local.clear(); assertNull(local.cursor)
+        assertEquals("Native 🌿", local.name) // Same-room reconnect keeps the session label.
+        local.reset(); assertEquals("Guest", local.name); assertNull(local.cursor)
+        assertEquals("#007a8a", presenceColor(""))
+        assertNotEquals(presenceColor("a"), presenceColor("b"))
+    }
 }

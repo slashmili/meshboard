@@ -102,3 +102,12 @@ no map event do not convey a new ownership change. This is conditional inverse
 history, not the Yjs/yrs UndoManager, and does not provide character-level undo.
 C/JNI operations 10/11 perform undo/redo; 12 returns availability flags. Existing
 state vector/update operations propagate their results over encrypted channels.
+
+## Portable snapshot initialization
+
+Native snapshot import uses `Board::initialize_snapshot` through private bridge
+operation 16 (JNI and C). It initializes only an unused replica, validates the
+complete atomic element set once, and commits only after name/schema/count/binary
+limits pass. Duplicate IDs and used replicas are rejected. The initialized board
+has no undo history; the caller owns image decoding and fresh invitation creation.
+This is an internal binding operation, with no change to Yjs/yrs wire data.

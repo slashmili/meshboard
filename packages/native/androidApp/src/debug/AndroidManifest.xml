@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:networkSecurityConfig="@xml/dev_network_security" />
+    <application android:networkSecurityConfig="@xml/dev_network_security">
+        <!-- Debug-only destination for real PDF writer instrumentation; absent from Release. -->
+        <provider android:name="dev.meshboard.android.PdfTestProvider"
+            android:authorities="dev.meshboard.android.debug.pdf"
+            android:exported="false" />
+    </application>
 </manifest>

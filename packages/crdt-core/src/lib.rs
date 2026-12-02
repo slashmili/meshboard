@@ -16,6 +16,9 @@ mod history;
 mod images;
 use history::History;
 
+/// Shared protocol maximum number of atomic visible elements.
+const MAX_ELEMENTS: usize = 2000;
+
 #[derive(Clone, Copy)]
 enum ChangeKind {
     Local,
@@ -285,7 +288,7 @@ impl Board {
         if txn
             .root_refs()
             .any(|(name, _)| name != "elements" && name != "metadata")
-            || self.elements.len(&txn) > 2000
+            || self.elements.len(&txn) as usize > MAX_ELEMENTS
         {
             return Err("Invalid CRDT roots or element count".into());
         }
@@ -495,6 +498,44 @@ impl Board {
                 .insert(&mut candidate.doc.transact_mut(), "name", name);
             Ok(())
         })
+    }
+
+    /// Initializes an unused replica from visible snapshot content in one validation pass.
+    ///
+    /// No invitation, awareness, old CRDT history or undo entries are imported.
+    ///
+    /// # Errors
+    /// Rejects used replicas, duplicate IDs, invalid names/elements and document limits.
+    /// Every failure retains the original replica unchanged.
+    pub fn initialize_snapshot(
+        &mut self,
+        name: &str,
+        elements: &[Value],
+    ) -> Result<(), BoardError> {
+        if !self.doc.transact().state_vector().is_empty() {
+            return Err("Snapshot initialization requires an unused document".into());
+        }
+        if !valid_board_name(name) || elements.len() > MAX_ELEMENTS {
+            return Err("Invalid snapshot name or element count".into());
+        }
+        let candidate = Board::new(self.doc.client_id().get());
+        candidate
+            .metadata
+            .insert(&mut candidate.doc.transact_mut(), "name", name);
+        let mut ids = std::collections::HashSet::with_capacity(elements.len());
+        for element in elements {
+            let id = element
+                .get("id")
+                .and_then(Value::as_str)
+                .ok_or("Missing element ID")?;
+            if !ids.insert(id) {
+                return Err("Duplicate board element IDs".into());
+            }
+            candidate.put(id, element)?;
+        }
+        candidate.validate()?;
+        *self = candidate;
+        Ok(())
     }
 
     /// Applies a binary update without board-schema validation.
@@ -922,6 +963,58 @@ mod tests {
         assert_eq!(board.elements(), json!({"safe":valid}));
         board.validated_remove("safe").unwrap();
         assert_eq!(board.elements(), json!({}));
+    }
+
+    #[test]
+    fn snapshot_initialization_is_atomic_history_free_and_compatible() {
+        let fixtures: Value = serde_json::from_str(include_str!(
+            "../../shared-protocol/fixtures/snapshots.json"
+        ))
+        .unwrap();
+        for snapshot in fixtures["valid"].as_array().unwrap() {
+            let mut board = Board::new(1);
+            let name = snapshot["name"].as_str().unwrap();
+            let elements = snapshot["elements"].as_array().unwrap();
+            board.initialize_snapshot(name, elements).unwrap();
+            assert_eq!(board.metadata().unwrap()["name"], name);
+            assert!(!board.can_undo() && !board.can_redo());
+            let mut peer = Board::new(2);
+            peer.validated_apply(&board.update(&[0]).unwrap()).unwrap();
+            assert_eq!(peer.try_elements().unwrap(), board.try_elements().unwrap());
+            assert_eq!(peer.metadata().unwrap(), board.metadata().unwrap());
+            let before = board.update(&[0]).unwrap();
+            assert!(board
+                .initialize_snapshot("Another board", elements)
+                .is_err());
+            assert_eq!(board.update(&[0]).unwrap(), before);
+        }
+        let element = fixtures["valid"][0]["elements"][0].clone();
+        let mut invalid = element.clone();
+        invalid["width"] = serde_json::json!(0);
+        let mut board = Board::new(3);
+        for elements in [
+            vec![element.clone(), element.clone()],
+            vec![invalid],
+            vec![element.clone(); MAX_ELEMENTS + 1],
+        ] {
+            assert!(board.initialize_snapshot("Unchanged", &elements).is_err());
+            assert_eq!(board.state_vector(), vec![0]);
+            assert_eq!(board.metadata().unwrap(), serde_json::json!({}));
+            assert!(!board.can_undo());
+        }
+        let elements: Vec<Value> = (0..MAX_ELEMENTS)
+            .map(|index| {
+                let mut next = element.clone();
+                next["id"] = serde_json::json!(format!("element-{index}"));
+                next
+            })
+            .collect();
+        board.initialize_snapshot("Large Board", &elements).unwrap();
+        assert_eq!(
+            board.try_elements().unwrap().as_object().unwrap().len(),
+            MAX_ELEMENTS
+        );
+        assert!(!board.can_undo());
     }
 
     #[test]

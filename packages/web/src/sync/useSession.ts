@@ -93,6 +93,10 @@ export function useSession(document: CrdtDocument) {
   }
   const invite = room ? new URL(`/#${new URLSearchParams({ crdt: room, key: inviteInfo!.key })}`, location.origin).href : ''
   return { room, invite, inviteInfo, resume: (info: {room: string; key: string}) => {
+    if (inviteInfo?.room && inviteInfo.room !== info.room) {
+      const name = `Guest ${crypto.randomUUID().slice(0, 4).toUpperCase()}`
+      nameRef.current = name; setDisplayName(name)
+    }
     session.current?.dispose(); session.current = null
     setPeers([]); setDrafts({}); setStatus(INITIAL_STATUS)
     const url = new URL(location.href)

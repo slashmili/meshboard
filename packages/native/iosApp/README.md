@@ -12,7 +12,12 @@ directly to every other peer; there is no privileged host. Invites include a QR 
 Pen, shapes, whole-object eraser, colors/widths, and two-finger pan/zoom are available.
 Drawing stays in memory through rotation and is lost when the app process ends or
 when you leave. Pressure data is implemented; actual Apple Pencil feel and palm
-behavior need physical-device checks. Saving/recovery remains future work.
+behavior need physical-device checks. Portable snapshots have shared file-picker UI through **Board options → Snapshots**;
+Apple compilation/runtime and actual save/import still require platform validation.
+The Saved boards UI and protected local recovery adapter are implemented, but
+Apple compilation and device acceptance for this increment remain pending. Recovery
+is explicitly opt-in; opening the app does not silently resume stored data.
+See [local recovery](../../../docs/local-recovery.md).
 The app uses yrs and the y-webrtc sync profile, with invite-secret authentication
 and AES-256-GCM application encryption through CryptoKit; see the
 [security checklist](https://linear.app/slashmili/document/encrypted-sessions-security-design-and-validation-f70efdce32e6). Run

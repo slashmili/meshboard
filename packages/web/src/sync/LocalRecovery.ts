@@ -43,6 +43,14 @@ export function parseRecovery(raw: string): RecoveryRecord {
 /** Single-key replacement is atomic: failed writes retain the previous record. */
 export class LocalRecovery {
   constructor(private readonly storage: Storage) {}
+  load(id: string): RecoveryRecord {
+    if (!id.startsWith(PREFIX) || !ROOM.test(id.slice(PREFIX.length))) throw new Error('Invalid recovery ID.')
+    const raw = this.storage.getItem(id)
+    if (raw === null) throw new Error('Saved board was deleted.')
+    const record = parseRecovery(raw)
+    if (id !== PREFIX + record.room) throw new Error('Recovery ID mismatch.')
+    return record
+  }
   entries(): RecoveryEntry[] {
     const entries: RecoveryEntry[] = []
     for (let i = 0; i < this.storage.length; i++) {
@@ -56,14 +64,17 @@ export class LocalRecovery {
     }
     return entries.sort((a, b) => (b.record?.savedAt ?? 0) - (a.record?.savedAt ?? 0))
   }
-  save(room: string, key: string, document: CrdtDocument) {
+  save(room: string, key: string, document: CrdtDocument): RecoveryRecord
+  save(room: string, key: string, document: CrdtDocument, create: false): RecoveryRecord | null
+  save(room: string, key: string, document: CrdtDocument, create = true): RecoveryRecord | null {
     if (!ROOM.test(room)) throw new Error('Invalid recovery room.')
     decodeSessionKey(key)
     const candidate = new CrdtDocument()
     try {
       // Include the most recent complete checkpoint and its deletion tombstones.
-      // The browser serializes each atomic setItem; this is not a cross-tab lock.
+      // Callers serialize read/merge/write and deletion with recoveryTransaction.
       const previous = this.storage.getItem(PREFIX + room)
+      if (!create && previous === null) return null
       if (previous) {
         const record = parseRecovery(previous)
         if (record.room !== room || record.key !== key) throw new Error('Recovery invitation mismatch.')
@@ -79,4 +90,14 @@ export class LocalRecovery {
     if (!id.startsWith(PREFIX)) throw new Error('Invalid recovery ID.')
     this.storage.removeItem(id)
   }
+}
+
+/** Web Locks coordinate this origin across tabs; never silently use an unsafe fallback. */
+export function recoveryAvailable(): boolean {
+  return typeof navigator !== 'undefined' && !!navigator.locks?.request
+}
+export function recoveryTransaction<T>(room: string, action: () => T | Promise<T>): Promise<T> {
+  if (!ROOM.test(room)) return Promise.reject(new Error('Invalid recovery room.'))
+  if (!recoveryAvailable()) return Promise.reject(new Error('Safe local recovery is unavailable in this browser.'))
+  return navigator.locks.request(PREFIX + room, action)
 }

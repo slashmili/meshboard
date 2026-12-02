@@ -5,9 +5,9 @@ import kotlinx.serialization.json.*
 /** Debug simulator harness; this source directory is excluded from Release builds. */
 class AppleInterop(network: AppleNetwork) {
     private var trace: InteropCrdtTrace? = null
-    private val controller = AppleBoardController(network) {
+    private val controller = AppleBoardController(network, crdtFactory = {
         InteropCrdtTrace(appleCrdtFactory().invoke()).also { trace = it }
-    }
+    })
     private val snapshots = InteropSnapshot(awaitReceipt = true)
     private var previousProgress: JsonObject? = null
     fun progress(): String? {

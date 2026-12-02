@@ -130,6 +130,65 @@ mod tests {
     }
 
     #[test]
+    fn snapshot_operation_validates_envelope_and_preserves_state_on_failure() {
+        let (handle, _, _) = consume(meshboard_crdt_create(-1));
+        let valid = br#"{"format":"meshboard","version":1,"name":"Portable Board","elements":[]}"#;
+        let fixtures: serde_json::Value = serde_json::from_str(include_str!(
+            "../../shared-protocol/fixtures/snapshots.json"
+        ))
+        .unwrap();
+        let element = fixtures["valid"][0]["elements"][0].clone();
+        let invalids = [
+            br#"{"format":"meshboard","version":2,"name":"Portable Board","elements":[]}"#.to_vec(),
+            br#"{"format":"meshboard","version":1,"name":"Portable Board","elements":[],"extra":true}"#.to_vec(),
+            serde_json::to_vec(&serde_json::json!({"format":"meshboard", "version":1, "name":"Duplicate", "elements":[element.clone(), element]})).unwrap(),
+            vec![b' '; 2 * 1024 * 1024 + 1],
+        ];
+        // SAFETY: every input points to its live byte slice; every owned result is consumed once.
+        unsafe {
+            for invalid in invalids {
+                assert_eq!(
+                    consume(meshboard_crdt_call(
+                        handle,
+                        16,
+                        invalid.as_ptr(),
+                        invalid.len()
+                    ))
+                    .1,
+                    1
+                );
+                assert_eq!(
+                    consume(meshboard_crdt_call(handle, 4, ptr::null(), 0)).2,
+                    vec![0]
+                );
+                let history = consume(meshboard_crdt_call(handle, 12, ptr::null(), 0)).2;
+                assert_eq!(
+                    serde_json::from_slice::<serde_json::Value>(&history).unwrap(),
+                    serde_json::json!({"undo":false, "redo":false})
+                );
+            }
+            assert_eq!(
+                consume(meshboard_crdt_call(handle, 16, valid.as_ptr(), valid.len())).1,
+                0
+            );
+            let metadata = consume(meshboard_crdt_call(handle, 13, ptr::null(), 0)).2;
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&metadata).unwrap()["name"],
+                "Portable Board"
+            );
+            assert_eq!(
+                consume(meshboard_crdt_call(handle, 16, valid.as_ptr(), valid.len())).1,
+                1
+            );
+            assert_eq!(
+                consume(meshboard_crdt_call(handle, 13, ptr::null(), 0)).2,
+                metadata
+            );
+            assert_eq!(consume(meshboard_crdt_call(handle, 7, ptr::null(), 0)).1, 0);
+        }
+    }
+
+    #[test]
     fn panic_never_unwinds_across_c_boundary() {
         let (_, status, bytes) = consume(boundary(|| panic!("test panic")));
         assert_eq!(status, 2);

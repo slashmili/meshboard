@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import type { BoardElement, PeerPresence } from '@meshboard/shared-protocol'
 
-type NativeState = { participants?: PeerPresence[]; connected: number; relayed: number; invite: string; signaling: boolean; error: string | null; elements: BoardElement[]; previews: BoardElement[] }
+type NativeState = { boardName?: string; recovery?: {enabled:boolean; entries: {id:string; name:string}[]}; participants?: PeerPresence[]; connected: number; relayed: number; invite: string; signaling: boolean; error: string | null; elements: BoardElement[]; previews: BoardElement[] }
 const execFileAsync = promisify(execFile)
-export function nativePeer(relay = false) {
+export function nativePeer(relay = false, recoveryDirectory?: string) {
   const classpath = readFileSync(new URL('../../native/build/interop/classpath.txt', import.meta.url), 'utf8')
-  const child = spawn('java', ['-cp', classpath, 'meshboard.InteropPeerKt', ...(relay ? ['--relay'] : [])])
+  const child = spawn('java', ['-cp', classpath, 'meshboard.InteropPeerKt', ...(relay ? ['--relay'] : []), ...(recoveryDirectory ? ['--recovery-directory=' + recoveryDirectory] : [])])
   let state: NativeState = { connected: 0, relayed: 0, invite: '', signaling: false, error: null, elements: [], previews: [] }
   let diagnostics = ''
   child.stderr.on('data', data => { diagnostics = (diagnostics + data).slice(-8000) })
